@@ -310,7 +310,8 @@ if ('serviceWorker' in navigator && location.protocol !== 'file:') {
     if (ed && !ed.hidden) { toast('Neue Version da – wird nach dem Schließen geladen'); const iv = setInterval(() => { if (ed.hidden) { clearInterval(iv); reloading = true; location.reload() } }, 2000); return }
     reloading = true; location.reload();
   });
-  navigator.serviceWorker.register('sw.js').then(reg => {
+  navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(reg => {
+    window.__hwReg = reg;
     const check = () => { if (navigator.onLine) reg.update().catch(() => {}) };
     addEventListener('online', check);
     document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') check() });
@@ -328,13 +329,14 @@ function card() {
   return `<div class="blk" id="offCard" style="margin-top:14px"><h3>Offline-App</h3>
   <p class="note" style="margin:0 0 8px">${esc(where())} Letzte Sicherung: <b>${lb ? new Date(lb).toLocaleDateString('de-DE') + (d > 14 ? ' – bitte neu sichern' : '') : 'noch keine'}</b>. Die Sicherungsdatei auf PC, USB-Stick oder Cloud ablegen. Damit kannst du die Daten auch auf ein anderes Gerät übertragen („Sicherung einspielen“).</p>
   <div class="bar" style="margin-bottom:10px">${standalone() ? '<span class="note">✓ Als App installiert</span>' : installEvt ? '<button type="button" class="p" data-off="install">📲 Als App installieren</button>' : isIOS ? '<span class="note">Installieren auf dem iPhone: in Safari unten auf „Teilen“ ⬆︎ und dann „Zum Home-Bildschirm“.</span>' : '<span class="note">Installieren: im Browser-Menü (⋮) „App installieren“ bzw. „Zum Startbildschirm hinzufügen“ wählen.</span>'}
-  <button type="button" data-off="ocr">${localStorage.getItem(OCR_KEY) ? '✓ Texterkennung offline bereit' : 'Texterkennung für offline laden (ca. 5 MB)'}</button>${backend?.extra ? backend.extra() : ''}</div>
+  <button type="button" data-off="ocr">${localStorage.getItem(OCR_KEY) ? '✓ Texterkennung offline bereit' : 'Texterkennung für offline laden (ca. 5 MB)'}</button>${backend?.extra ? backend.extra() : ''}<button type="button" data-off="update">Nach Update suchen</button><span class="note" id="offVer"></span></div>
   <h3 style="margin-top:6px">KI für Fotos und Diktat (freiwillig)</h3>
   <p class="note" style="margin:0 0 8px">Ohne KI liest die App Lieferscheine mit der Texterkennung auf dem Gerät und füllt Regiezettel mit einer einfachen Erkennung aus – das klappt bei sauberem Druck gut, bei Handschrift kaum. Mit einem eigenen Claude-API-Schlüssel (von <b>platform.claude.com</b> → API Keys) fragt die App bei Internet die KI. Bezahlt wird pro Nutzung über dein Anthropic-Konto: mit Opus etwa 3–8 Cent pro Foto, mit Haiku unter 1 Cent. Der Schlüssel bleibt nur auf diesem Gerät.</p>
   <div class="f2"><label>API-Schlüssel<input type="password" id="offKey" data-offk="key" autocomplete="off" placeholder="sk-ant-…" value="${esc(c.key || '')}"></label>
   <label>Modell<select id="offModel" data-offk="model">${MODELS.map(([v, l]) => `<option value="${v}" ${v === (c.model || MODELS[0][0]) ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select></label></div>
   <div class="bar"><button type="button" data-off="test">Schlüssel testen</button>${c.key ? '<button type="button" data-off="delkey">Schlüssel löschen</button>' : ''}<span class="note" id="offMsg"></span></div></div>`;
 }
+async function showVer() { try { const k = (await caches.keys()).filter(x => x.startsWith('hwbuero-')).pop(); const el = document.getElementById('offVer'); if (el && k) el.textContent = 'Version ' + k.slice(8, 14) } catch (e) {} }
 function refreshCard() { const el = document.getElementById('offCard'); if (el) el.outerHTML = card() }
 document.addEventListener('change', e => {
   const k = e.target.dataset?.offk; if (!k) return;
@@ -345,6 +347,12 @@ document.addEventListener('click', async e => {
   const b = e.target.closest('[data-off]'); if (!b) return;
   const a = b.dataset.off, msg = document.getElementById('offMsg');
   if (a === 'install' && installEvt) { installEvt.prompt(); await installEvt.userChoice.catch(() => {}); installEvt = null; refreshCard() }
+  if (a === 'update') {
+    const reg = window.__hwReg; if (!reg) { toast('Update hier nicht möglich'); return }
+    b.disabled = true; b.textContent = 'Suche …';
+    try { await reg.update(); await new Promise(r => setTimeout(r, 2500)); if (!reg.installing && !reg.waiting) toast('Du hast schon die neueste Version') } catch (x) { toast('Keine Verbindung – später nochmal versuchen') }
+    b.disabled = false; b.textContent = 'Nach Update suchen'; return;
+  }
   if (a === 'delkey') { const c = cfg(); delete c.key; setCfg(c); refreshCard(); toast('Schlüssel gelöscht') }
   if (a === 'ocr') {
     b.disabled = true; b.textContent = 'Wird geladen …';
@@ -389,6 +397,7 @@ function lockBar() {
 function afterRender(view) {
   const main = document.getElementById('main'); if (!main) return;
   if (view !== 'einstellungen') { unlockedUntil = 0; return }
+  showVer();
   if (!document.getElementById('lockBar')) { const h = main.querySelector('.head'); (h || main.firstChild)?.insertAdjacentHTML(h ? 'afterend' : 'beforebegin', lockBar()) }
   const lock = !!sperre() && !unlocked();
   main.classList.toggle('locked', lock);
