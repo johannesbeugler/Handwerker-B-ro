@@ -190,12 +190,12 @@ const lsSave=()=>{try{localStorage.setItem(LS,JSON.stringify(S))}catch(e){}};
 async function put(col,item){
   item.geaendert=new Date().toISOString();
   S[col][item.id]=item;lsSave();
-  if(cloud){try{await db.doc(base+col+'/'+item.id).set(JSON.parse(JSON.stringify(item)))}catch(e){toast('Speichern in der Cloud fehlgeschlagen – lokal gesichert');pending.set(col+'/'+item.id,item)}}
+  if(cloud||db){try{await db.doc(base+col+'/'+item.id).set(JSON.parse(JSON.stringify(item)))}catch(e){toast('Speichern in der Cloud fehlgeschlagen – lokal gesichert');pending.set(col+'/'+item.id,item)}}
   else pending.set(col+'/'+item.id,item);
 }
 async function del(col,id){
   delete S[col][id];lsSave();pending.delete(col+'/'+id);
-  if(cloud){try{await db.doc(base+col+'/'+id).delete()}catch(e){toast('Löschen in der Cloud fehlgeschlagen')}}
+  if(cloud||db){try{await db.doc(base+col+'/'+id).delete()}catch(e){toast('Löschen in der Cloud fehlgeschlagen')}}
 }
 const DEF={id:'firma',name:'',inhaber:'',strasse:'',plzOrt:'',tel:'',email:'',web:'',steuernr:'',ustid:'',bank:'',iban:'',bic:'',mwst:19,aufschlag:10,stundensatz:62,zahlungsziel:14,klein:false,mitarbeiter:[],
  angebotEin:'Sehr geehrte Damen und Herren,\nvielen Dank für Ihre Anfrage. Gerne bieten wir Ihnen folgende Leistungen an:',

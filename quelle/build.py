@@ -55,6 +55,10 @@ sub('einstellungen:vSettings}[view]', "einstellungen:()=>vSettings()+(window.HWo
 
 sub('main.innerHTML=fn();', 'main.innerHTML=fn();window.HWoff?.afterRender?.(view);')
 
+# 4b) Speichern sofort in den Speicher (Firebase/IndexedDB puffern selbst, auch offline)
+sub("  if(cloud){try{await db.doc(base+col+'/'+item.id).set(", "  if(cloud||db){try{await db.doc(base+col+'/'+item.id).set(")
+sub("  if(cloud){try{await db.doc(base+col+'/'+id).delete()}", "  if(cloud||db){try{await db.doc(base+col+'/'+id).delete()}")
+
 # 5) Interne Funktionen für offline.js bereitstellen
 sub('/* ---------- Start: Speicher verbinden ---------- */',
     'window.HW={S,all,KAT,katSearch,toast,render,put};\n/* ---------- Start: Speicher verbinden ---------- */')

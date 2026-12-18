@@ -13,6 +13,23 @@ if (C.emulator) { F.connectAuthEmulator(auth, 'http://127.0.0.1:9099', { disable
 const toast = m => window.HW?.toast ? HW.toast(m) : console.log(m);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 let user = null, readyRes, known = false;
+// Einträge, die eine ältere Version nur auf dem Gerät gespeichert hat, vor dem Start sichern
+let lokal = null; try { lokal = JSON.parse(localStorage.getItem('hwbuero_v1') || 'null') } catch (e) {}
+async function retten() {
+  if (!lokal || localStorage.getItem('hwbuero_gerettet')) return;
+  let n = 0;
+  for (const [col, items] of Object.entries(lokal)) {
+    if (!items || typeof items !== 'object') continue;
+    for (const it of Object.values(items)) {
+      if (!it || !it.id || !/^[\w-]+$/.test(String(it.id)) || (it.geaendert || '') < '2026-12-18T08:00') continue;
+      const ref = F.doc(fs, 'firma/hwb/' + col + '/' + it.id);
+      try { const s = await F.getDoc(ref); if (!s.exists() || (s.data().geaendert || '') < it.geaendert) { F.setDoc(ref, JSON.parse(JSON.stringify(it))).catch(() => {}); n++ } }
+      catch (e) { return } // offline: beim nächsten Start nochmal
+    }
+  }
+  localStorage.setItem('hwbuero_gerettet', new Date().toISOString());
+  if (n) setTimeout(() => toast(n + ' Einträge vom Handy nachträglich hochgeladen'), 1500);
+}
 const readyP = new Promise(r => readyRes = r);
 
 /* Anmeldung */
@@ -43,7 +60,7 @@ function showLogin(msg) {
 }
 F.onAuthStateChanged(auth, u => {
   user = u; known = true;
-  if (u) { document.getElementById('fbLogin')?.remove(); readyRes() }
+  if (u) { document.getElementById('fbLogin')?.remove(); readyRes(); retten() }
   else showLogin();
 });
 
@@ -72,7 +89,7 @@ const api = {
         try { return wrapQuery(navigator.onLine ? await F.getDocs(ref) : await F.getDocsFromCache(ref)) }
         catch (e) { try { return wrapQuery(await F.getDocsFromCache(ref)) } catch (x) { return { docs: [], empty: true, size: 0, metadata: { fromCache: true } } } }
       },
-      onSnapshot(cb, onErr) { return F.onSnapshot(ref, q => cb(wrapQuery(q)), e => { fail('listen')(e); onErr?.(e) }) }
+      onSnapshot(cb, onErr) { return F.onSnapshot(ref, { includeMetadataChanges: true }, q => cb(wrapQuery(q)), e => { fail('listen')(e); onErr?.(e) }) }
     };
   }
 };
