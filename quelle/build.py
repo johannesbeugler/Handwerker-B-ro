@@ -53,9 +53,11 @@ sub("'Claude wurde für diese App nicht erlaubt.'", "'KI nicht verfügbar.'")
 # 4) Einstellungen um die Karte „Offline-App“ ergänzen
 sub('einstellungen:vSettings}[view]', "einstellungen:()=>vSettings()+(window.HWoff?HWoff.card():'')}[view]")
 
+sub('main.innerHTML=fn();', 'main.innerHTML=fn();window.HWoff?.afterRender?.(view);')
+
 # 5) Interne Funktionen für offline.js bereitstellen
 sub('/* ---------- Start: Speicher verbinden ---------- */',
-    'window.HW={S,all,KAT,katSearch,toast,render};\n/* ---------- Start: Speicher verbinden ---------- */')
+    'window.HW={S,all,KAT,katSearch,toast,render,put};\n/* ---------- Start: Speicher verbinden ---------- */')
 
 if 'cdn.jsdelivr' in html or 'googleapis' in html:
     sys.exit('Es sind noch Verweise auf externe Server übrig')

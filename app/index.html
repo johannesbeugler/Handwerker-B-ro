@@ -954,7 +954,7 @@ function render(){
   $('#firmName').textContent=F().name||'';
   const fn={start:vStart,kalender:vKalender,regie:vRegie,angebote:()=>vDoks('angebot'),rechnungen:()=>vDoks('rechnung'),buchhaltung:vBuch,lager:vLager,baustellen:vBaustellen,kunden:vKunden,einstellungen:()=>vSettings()+(window.HWoff?HWoff.card():'')}[view];
   const fa=document.activeElement,fid=fa?.id,pos=fa?.selectionStart;
-  main.innerHTML=fn();
+  main.innerHTML=fn();window.HWoff?.afterRender?.(view);
   if(fid){const e=document.getElementById(fid);if(e){e.focus();try{e.setSelectionRange(pos,pos)}catch(x){}}}
 }
 const statusTag={entwurf:['Entwurf',''],versendet:['Versendet','pri'],angenommen:['Angenommen','ok'],abgelehnt:['Abgelehnt','acc'],offen:['Offen','acc'],bezahlt:['Bezahlt','ok']};
@@ -1907,7 +1907,7 @@ function localParse(t){
   return out;
 }
 
-window.HW={S,all,KAT,katSearch,toast,render};
+window.HW={S,all,KAT,katSearch,toast,render,put};
 /* ---------- Start: Speicher verbinden ---------- */
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&E&&!dlg.open)closeEd()});
 route();

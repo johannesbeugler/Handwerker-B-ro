@@ -370,7 +370,60 @@ window.addEventListener('load', () => setTimeout(() => {
     setTimeout(() => getOcr().then(w => { w.terminate(); ocrWorker = null }).catch(() => {}), 8000);
 }, 3000));
 
+
+/* ---------- Einstellungen sperren (nur lesen, ändern mit Passwort) ---------- */
+let unlockedUntil = 0;
+const sha = async t => [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t)))].map(b => b.toString(16).padStart(2, '0')).join('');
+const firma = () => ({ id: 'firma', ...(HW.S.settings.firma || {}) });
+const sperre = () => firma().sperre || null;
+const unlocked = () => Date.now() < unlockedUntil;
+function lockBar() {
+  const sp = sperre();
+  if (!sp) return `<div class="blk" id="lockBar" style="margin-bottom:14px"><b>🔓 Einstellungen ohne Schutz.</b> <span class="note">Lege ein Passwort fest, dann kann man sie nur noch lesen und mit Passwort ändern.</span>
+    <div class="bar" style="margin-top:8px"><input type="password" id="lockPw" data-lockok placeholder="Neues Passwort (mind. 4 Zeichen)" autocomplete="new-password" style="max-width:260px"><input type="password" id="lockPw2" data-lockok placeholder="Wiederholen" autocomplete="new-password" style="max-width:200px"><button type="button" class="p" data-lockok data-lock="set">Passwort festlegen</button></div></div>`;
+  if (unlocked()) return `<div class="blk" id="lockBar" style="margin-bottom:14px"><b>🔓 Entsperrt</b> <span class="note">– Änderungen möglich (sperrt sich nach 15 Minuten oder beim Verlassen von selbst).</span>
+    <div class="bar" style="margin-top:8px"><button type="button" class="p" data-lockok data-lock="lock">Wieder sperren</button><input type="password" id="lockPw" data-lockok placeholder="Neues Passwort" autocomplete="new-password" style="max-width:200px"><input type="password" id="lockPw2" data-lockok placeholder="Wiederholen" autocomplete="new-password" style="max-width:200px"><button type="button" data-lockok data-lock="set">Passwort ändern</button><button type="button" data-lockok data-lock="off">Schutz entfernen</button></div></div>`;
+  return `<div class="blk" id="lockBar" style="margin-bottom:14px"><b>🔒 Nur lesen.</b> <span class="note">Zum Ändern Passwort eingeben.</span>
+    <div class="bar" style="margin-top:8px"><input type="password" id="lockPw" data-lockok placeholder="Passwort" autocomplete="current-password" style="max-width:220px"><button type="button" class="p" data-lockok data-lock="open">Entsperren</button></div></div>`;
+}
+function afterRender(view) {
+  const main = document.getElementById('main'); if (!main) return;
+  if (view !== 'einstellungen') { unlockedUntil = 0; return }
+  if (!document.getElementById('lockBar')) { const h = main.querySelector('.head'); (h || main.firstChild)?.insertAdjacentHTML(h ? 'afterend' : 'beforebegin', lockBar()) }
+  const lock = !!sperre() && !unlocked();
+  main.classList.toggle('locked', lock);
+  for (const el of main.querySelectorAll('input,select,textarea,button')) {
+    if (el.closest('#lockBar') || el.matches('[data-go="backup"]')) continue;
+    if (lock) { if (!el.disabled) { el.disabled = true; el.dataset.lockdis = '1' } }
+    else if (el.dataset.lockdis) { el.disabled = false; delete el.dataset.lockdis }
+  }
+}
+const lockCss = document.createElement('style');
+lockCss.textContent = '#main.locked label.btn{opacity:.5;pointer-events:none}#main.locked input:disabled,#main.locked textarea:disabled,#main.locked select:disabled{opacity:.8}';
+document.head.append(lockCss);
+const saveFirma = async f => { HW.S.settings.firma = f; await HW.put('settings', f) };
+const rerender = () => { HW.render() };
+document.addEventListener('click', async e => {
+  const b = e.target.closest('[data-lock]'); if (!b) return;
+  const a = b.dataset.lock, pw = document.getElementById('lockPw')?.value || '', pw2 = document.getElementById('lockPw2')?.value || '';
+  if (a === 'lock') { unlockedUntil = 0; rerender(); return }
+  if (a === 'open') {
+    const sp = sperre(); if (sp && await sha(sp.salt + pw) === sp.hash) { unlockedUntil = Date.now() + 15 * 60 * 1000; rerender(); setTimeout(() => { if (!unlocked()) rerender() }, 15 * 60 * 1000 + 500) }
+    else toast('Passwort falsch');
+    return;
+  }
+  if (a === 'set') {
+    if (pw.length < 4) { toast('Bitte mindestens 4 Zeichen'); return }
+    if (pw !== pw2) { toast('Die beiden Passwörter sind nicht gleich'); return }
+    const salt = Array.from(crypto.getRandomValues(new Uint8Array(12)), x => x.toString(16).padStart(2, '0')).join('');
+    const f = firma(); f.sperre = { salt, hash: await sha(salt + pw), am: new Date().toISOString() };
+    await saveFirma(f); unlockedUntil = 0; toast('Passwort gespeichert – Einstellungen sind jetzt gesperrt'); rerender(); return;
+  }
+  if (a === 'off') { const f = firma(); delete f.sperre; await saveFirma(f); toast('Schutz entfernt'); rerender() }
+});
+document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id === 'lockPw' && sperre() && !unlocked()) { e.preventDefault(); document.querySelector('[data-lock="open"]')?.click() } });
+
 const where = () => backend?.where ? backend.where() : 'Deine Daten liegen nur auf diesem Gerät (in der installierten App).';
 const label = () => backend?.label ? backend.label() : '✓ Auf diesem Gerät gespeichert';
-window.HWoff = { card, parseOcr, bestMatch, where, label, setBackend: b => { backend = b } };
+window.HWoff = { card, parseOcr, bestMatch, where, label, afterRender, setBackend: b => { backend = b } };
 })();
