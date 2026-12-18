@@ -1,0 +1,39 @@
+/* Handwerker-Büro – Service Worker: macht die App offline nutzbar */
+const VERSION = '__VERSION__';
+const CACHE = 'hwbuero-' + VERSION;
+const SHELL = __SHELL__;
+self.addEventListener('install', e => {
+  e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));
+});
+self.addEventListener('activate', e => {
+  e.waitUntil((async () => {
+    // Texterkennung (groß) aus alter Version übernehmen, Rest löschen
+    for (const k of await caches.keys()) {
+      if (k === CACHE || !k.startsWith('hwbuero-')) continue;
+      const old = await caches.open(k), now = await caches.open(CACHE);
+      for (const req of await old.keys()) if (req.url.includes('/lib/tesseract/') && !(await now.match(req))) await now.put(req, await old.match(req));
+      await caches.delete(k);
+    }
+    await self.clients.claim();
+  })());
+});
+self.addEventListener('fetch', e => {
+  const req = e.request;
+  if (req.method !== 'GET' || new URL(req.url).origin !== location.origin) return;
+  if (req.mode === 'navigate') {
+    // Seite immer aus dem Speicher (passt zur übrigen App-Version); neue Versionen kommen über das SW-Update
+    e.respondWith((async () => {
+      const c = await caches.open(CACHE);
+      return (await c.match('./index.html')) || fetch(req);
+    })());
+    return;
+  }
+  e.respondWith((async () => {
+    const c = await caches.open(CACHE);
+    const hit = await c.match(req, { ignoreSearch: true });
+    if (hit) return hit;
+    const net = await fetch(req);
+    if (net.ok) c.put(req, net.clone());
+    return net;
+  })());
+});

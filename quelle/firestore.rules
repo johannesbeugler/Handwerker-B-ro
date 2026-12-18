@@ -1,0 +1,10 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Nur diese Konten dürfen lesen und schreiben. Weitere Adresse: in die Liste mit Komma anhängen.
+    match /{document=**} {
+      allow read, write: if request.auth != null
+        && request.auth.token.email in ['info@alka-elektrotechnik.de'];
+    }
+  }
+}
