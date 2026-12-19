@@ -263,7 +263,7 @@ const cap=n=>typeof claude!=='undefined'&&claude.use?claude.use(n).catch(()=>nul
 async function saveFile(name,data){
   const dl=await cap('downloads');
   if(!dl){toast('Herunterladen ist in dieser Ansicht nicht möglich. Öffne die App direkt auf claude.ai.');return}
-  try{await dl.save({filename:name,data});toast('Gespeichert: '+name)}
+  try{await dl.save({filename:name,data});toast('Gespeichert: '+name);return true}
   catch(e){if(e?.code!=='declined')toast('Speichern nicht möglich ('+(e?.code||'Fehler')+')')}
 }
 
@@ -1452,7 +1452,8 @@ function edDok(d,typ,extra){
      down(b){const i=+b.dataset.i,p=E.cur.positionen;if(i<p.length-1){[p[i+1],p[i]]=[p[i],p[i+1]];E.dirty=true;redraw()}},
      delpos(b){E.cur.positionen.splice(+b.dataset.i,1);E.dirty=true;redraw()},
      async importBs(){const n=collectBaustelle(E.cur.baustelleId,E.cur);if(!n)toast('Keine offenen Regieberichte oder Materialbuchungen auf dieser Baustelle');else{E.dirty=true;redraw();toast(n+' Einträge übernommen – wird beim Speichern als berechnet markiert')}},
-     async pdf(){await saveEd(false);if(!A){await rechnungAusgeben(E.cur,false);return}const b=pdfDok(E.cur);if(b)await saveFile(`${A?'Angebot':'Rechnung'}_${E.cur.nr}${nameK(E.cur.kundeId)?'_'+nameK(E.cur.kundeId).replace(/[^\wÄÖÜäöüß-]+/g,'-'):''}.pdf`,b)},
+     async pdf(){await saveEd(false);if(!A){await rechnungAusgeben(E.cur,false);return}const b=pdfDok(E.cur);if(!b)return;const ok=await saveFile(`${A?'Angebot':'Rechnung'}_${E.cur.nr}${nameK(E.cur.kundeId)?'_'+nameK(E.cur.kundeId).replace(/[^\wÄÖÜäöüß-]+/g,'-'):''}.pdf`,b);
+       if(ok&&E&&E.cur.status==='entwurf'){E.cur.status='versendet';E.cur.heruntergeladen=new Date().toISOString();await saveEd(false);redraw();toast('Angebot heruntergeladen – jetzt gesperrt (Status „Versendet“)')}},
      async erech(){await saveEd(false);await rechnungAusgeben(E.cur,true)},
      async storno(){await stornoRechnung(E.cur)},
      async toRechnung(){await saveEd(false);const d=E.cur;const r=newDok('rechnung',{kundeId:d.kundeId,baustelleId:d.baustelleId,betreff:d.betreff,positionen:structuredClone(d.positionen),bezugId:d.id,skonto:!!d.skonto,skontoProz:d.skontoProz??F().skontoProz,skontoTage:d.skontoTage??F().skontoTage,skontoAufschlag:d.skonto?d.skontoAufschlag!==false:false});d.status='angenommen';await put('dokumente',d);E=null;edDok(null,'rechnung',r);toast('Rechnung aus Angebot erstellt')},
