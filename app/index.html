@@ -1624,10 +1624,10 @@ async function photoMaterial(mode){
         ctl=new AbortController();
         const prompt=`Auf den Bildern sind Lieferscheine, Rechnungen, Kassenbons, Materiallisten oder Fotos von Material eines deutschen Handwerksbetriebs. Lies alle Materialpositionen heraus.
 Antworte nur mit JSON in genau diesem Format:
-{"lieferant":"Name oder leer","datum":"YYYY-MM-DD oder null","positionen":[{"artnr":"Artikelnummer oder leer","bez":"Bezeichnung mit Hersteller","typ":"genaue Typ-/Modellbezeichnung oder leer","seriennr":"Seriennummer(n) oder leer","menge":Zahl,"einheit":"Stk, m, kg, l, Pkt, Rolle …","ek":Einzelpreis netto pro Einheit als Zahl oder null,"artikelId":"ID aus der Lagerliste oder null"}]}
+{"lieferant":"Name oder leer","datum":"YYYY-MM-DD oder null","positionen":[{"artnr":"Artikelnummer oder leer","bez":"vollständige Artikelbezeichnung wortgetreu vom Beleg","typ":"genaue Typ-/Modellbezeichnung oder leer","seriennr":"Seriennummer(n) oder leer","menge":Zahl,"einheit":"Stk, m, kg, l, Pkt, Rolle …","ek":Einzelpreis netto pro Einheit als Zahl oder null,"artikelId":"ID aus der Lagerliste oder null"}]}
 Regeln:
 - ek ist der Einkaufspreis netto (ohne MwSt.) pro Einheit nach Rabatt. Steht nur ein Gesamtpreis da, durch die Menge teilen. Sind die Preise brutto (z. B. Kassenbon aus dem Baumarkt), durch 1,19 teilen. Preise pro 100 Stück oder pro 100 m auf eine Einheit umrechnen.
-- bez: Hersteller und Produktart verständlich (z. B. „ABB FI-Schalter 4-polig“). typ: die GENAUE Typ- bzw. Modellbezeichnung Zeichen für Zeichen wie aufgedruckt (z. B. „F204 A-40/0,03“, „DSZ15D-3x80A“), nichts abkürzen oder verallgemeinern. seriennr: Seriennummer(n) (S/N, SN, Ser.-Nr., Fabrik-Nr., Zählernummer), wenn auf dem Beleg oder dem Typenschild zu sehen, mehrere mit Komma; sonst leer.
+- bez: die Artikelbezeichnung GENAU so, wie sie auf dem Lieferschein bzw. der Rechnung steht – wortgetreu, vollständig, in derselben Schreibweise, mit allen Angaben (Hersteller, Typ, Größe, Farbe, Querschnitt …). Geht die Bezeichnung einer Position über mehrere Zeilen, alle Zeilen zusammen übernehmen. Nichts kürzen, umformulieren, übersetzen oder durch den Namen aus der Lagerliste ersetzen. Nur bei einem Foto vom Material ohne Beleg selbst eine Bezeichnung bilden. typ: die GENAUE Typ- bzw. Modellbezeichnung Zeichen für Zeichen wie aufgedruckt (z. B. „F204 A-40/0,03“, „DSZ15D-3x80A“), nichts abkürzen oder verallgemeinern. seriennr: Seriennummer(n) (S/N, SN, Ser.-Nr., Fabrik-Nr., Zählernummer), wenn auf dem Beleg oder dem Typenschild zu sehen, mehrere mit Komma; sonst leer.
 - Versandkosten, Pfand, Zwischensummen, Überträge, MwSt.-Zeilen und Gesamtsummen weglassen.
 - Mehrere Bilder können Seiten desselben Lieferscheins bzw. derselben Rechnung sein: dann die Positionen aller Seiten zusammen auflisten, jede Position nur einmal (nicht doppelt, wenn sie auf zwei Fotos zu sehen ist).
 - Ist es ein Foto vom Material selbst ohne Beleg: Material erkennen, Menge zählen oder schätzen, ek null.
@@ -1659,7 +1659,7 @@ async function photoToLager(){
   toast(`${neu} neue Artikel, ${upd} aktualisiert${r.eingang&&LAGER().length>1?' (Lager '+lagerKurz(lg)+')':''}`);render();
 }
 const bezVoll=(base,l,sn=true)=>{let b=String(base||'').trim();const t=(l.typ||'').trim();if(t&&!b.toLowerCase().includes(t.toLowerCase()))b+=(b?' ':'')+'Typ '+t;const n=(l.nr||'').trim();if(n&&!b.includes(n))b+=' (Art.-Nr. '+n+')';if(sn&&(l.sn||'').trim())b+='\nSerien-Nr.: '+l.sn.trim();return b};
-const photoRows=r=>r.lines.map(l=>{const a=l.artikelId&&S.artikel[l.artikelId];return {artikelId:a?a.id:'',bez:bezVoll(a?a.name:l.bez,l),menge:num(l.menge),einheit:a?a.einheit:(l.einheit||'Stk'),ek:l.ek!=null?num(l.ek):num(a?.ek),auf:a?(a.aufschlag||auf()):auf()}});
+const photoRows=r=>r.lines.map(l=>{const a=l.artikelId&&S.artikel[l.artikelId];return {artikelId:a?a.id:'',bez:bezVoll((l.bez||'').trim()||a?.name||'',l),menge:num(l.menge),einheit:a?a.einheit:(l.einheit||'Stk'),ek:l.ek!=null?num(l.ek):num(a?.ek),auf:a?(a.aufschlag||auf()):auf()}});
 
 /* ---------- Lagerbuchungen ---------- */
 async function bookOut(lines,{baustelleId,datum,regieId='',lager=''}){const lg=LAGER().includes(lager)?lager:aktLager();
