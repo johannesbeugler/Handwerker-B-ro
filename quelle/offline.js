@@ -602,7 +602,7 @@ function afterRender(view) {
   const lock = !!sperre() && !unlocked();
   main.classList.toggle('locked', lock);
   for (const el of main.querySelectorAll('input,select,textarea,button')) {
-    if (el.closest('#lockBar') || el.matches('[data-go="backup"]')) continue;
+    if (el.closest('#lockBar') || el.matches('[data-go="backup"],[data-off="update"],[data-off="ocr"]')) continue;
     if (lock) { if (!el.disabled) { el.disabled = true; el.dataset.lockdis = '1' } }
     else if (el.dataset.lockdis) { el.disabled = false; delete el.dataset.lockdis }
   }
