@@ -865,6 +865,8 @@ function edJournal(j){
 const b64Of=async blob=>ab64(await blob.arrayBuffer());
 const blobOf64=(b64,type='application/pdf')=>{const bin=atob(b64);const u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);return new Blob([u],{type})};
 async function sha256(blob){try{const h=await crypto.subtle.digest('SHA-256',await blob.arrayBuffer());return [...new Uint8Array(h)].map(b=>b.toString(16).padStart(2,'0')).join('')}catch(e){return ''}}
+const zfName=d=>`ZUGFeRD_${d.storno?'Storno_':''}${d.nr}${nameK(d.kundeId)?'_'+nameK(d.kundeId).replace(/[^\wÄÖÜäöüß-]+/g,'-'):''}.pdf`;
+const archivDatei=d=>/^ZUGFeRD/.test(d.archiv?.typ||'')?zfName(d):(d.archiv?.datei||archivName(d));
 const archivName=d=>`${d.storno?'Stornorechnung':'Rechnung'}_${d.nr}${nameK(d.kundeId)?'_'+nameK(d.kundeId).replace(/[^\wÄÖÜäöüß-]+/g,'-'):''}.pdf`;
 async function archivieren(d){
   const zf=!eRechnungFehlt(d).length;let blob;
@@ -872,7 +874,7 @@ async function archivieren(d){
   if(!blob)throw new Error('PDF konnte nicht erstellt werden');
   const b64=await b64Of(blob),N=200000,teile=Math.ceil(b64.length/N);
   for(let i=0;i<teile;i++)await bildPut('R_'+d.id+'_'+i,b64.slice(i*N,(i+1)*N));
-  d.archiv={am:new Date().toISOString(),typ:zf?'ZUGFeRD (EN 16931)':'PDF',datei:archivName(d),bytes:blob.size,sha256:await sha256(blob),teile,summe:calc(d).brutto};
+  d.archiv={am:new Date().toISOString(),typ:zf?'ZUGFeRD (EN 16931)':'PDF',datei:zf?zfName(d):archivName(d),bytes:blob.size,sha256:await sha256(blob),teile,summe:calc(d).brutto};
   await put('dokumente',structuredClone(d));return blob;
 }
 async function archivBlob(d){
@@ -884,14 +886,14 @@ async function archivBlob(d){
 async function rechnungAusgeben(d,erech){
   if(d.archiv){const zfArch=/^ZUGFeRD/.test(d.archiv.typ||'');
     if(erech&&!zfArch){const miss=eRechnungFehlt(d);if(miss.length){await ask('Für die E-Rechnung fehlt noch:',miss.join(' · '),[['OK','']]);return}
-      toast('E-Rechnung wird erstellt …');try{const b=await zugferdPdf(d);await saveFile('ZUGFeRD_'+d.archiv.datei,b)}catch(e){toast('E-Rechnung fehlgeschlagen: '+(e?.message||e))}return}
-    const b=await archivBlob(d);if(!b){toast('Archiv-Datei ist gerade nicht erreichbar');return}await saveFile(d.archiv.datei,b);return}
+      toast('E-Rechnung wird erstellt …');try{const b=await zugferdPdf(d);await saveFile(zfName(d),b)}catch(e){toast('E-Rechnung fehlgeschlagen: '+(e?.message||e))}return}
+    const b=await archivBlob(d);if(!b){toast('Archiv-Datei ist gerade nicht erreichbar');return}await saveFile(archivDatei(d),b);return}
   if(erech){const miss=eRechnungFehlt(d);if(miss.length){await ask('Für die E-Rechnung fehlt noch:',miss.join(' · '),[['OK','']]);return}}
   const r=await ask('Rechnung festschreiben?',`Die Rechnung wird als ${eRechnungFehlt(d).length?'PDF':'E-Rechnung (ZUGFeRD)'} unveränderbar archiviert – so, wie der Kunde sie bekommt. Danach sind Korrekturen nur noch per Stornorechnung möglich (GoBD). Zum Prüfen vorher „Nur Vorschau“ wählen.`,[['Nur Vorschau','vor'],['Abbrechen',''],['Festschreiben & herunterladen','ok','p']]);
   if(r==='vor'){const b=pdfDok(d);if(b)await saveFile('ENTWURF_'+archivName(d),b);return}
   if(r!=='ok')return;
   toast('Rechnung wird festgeschrieben …');
-  try{const b=await archivieren(d);await saveFile(d.archiv.datei,b);if(E&&E.cur.id===d.id){E.cur=structuredClone(S.dokumente[d.id]);E.dirty=false;redraw()}}
+  try{const b=await archivieren(d);await saveFile(archivDatei(d),b);if(E&&E.cur.id===d.id){E.cur=structuredClone(S.dokumente[d.id]);E.dirty=false;redraw()}}
   catch(e){toast('Archivieren fehlgeschlagen: '+(e?.message||e))}
 }
 async function stornoRechnung(d){
@@ -921,7 +923,7 @@ async function exportArchiv(){
     if(!r)return;if(r==='ok'){let n=0;for(const d of offen){toast(`Festschreiben ${++n} von ${offen.length} …`);try{await archivieren(S.dokumente[d.id])}catch(e){toast('Fehler bei '+d.nr)}}}}
   const files=[],fehlt=[];const lst=[['Rechnungs-Nr.','Datum','Kunde','Brutto','Format','Datei','SHA-256','Festgeschrieben am']];
   for(const d0 of re){const d=S.dokumente[d0.id];if(!d.archiv)continue;const b=await archivBlob(d);if(!b){fehlt.push(d.nr);continue}
-    files.push({name:d.archiv.datei,data:new Uint8Array(await b.arrayBuffer())});lst.push([d.nr,dDE(d.datum),nameK(d.kundeId),fmt2(d.archiv.summe??calc(d).brutto),d.archiv.typ,d.archiv.datei,d.archiv.sha256,d.archiv.am.slice(0,19).replace('T',' ')])}
+    files.push({name:archivDatei(d),data:new Uint8Array(await b.arrayBuffer())});lst.push([d.nr,dDE(d.datum),nameK(d.kundeId),fmt2(d.archiv.summe??calc(d).brutto),d.archiv.typ,archivDatei(d),d.archiv.sha256,d.archiv.am.slice(0,19).replace('T',' ')])}
   if(!files.length){toast('Keine archivierten Rechnungen gefunden');return}
   files.push({name:'Rechnungsliste.csv',data:new TextEncoder().encode('﻿'+lst.map(r=>r.map(v=>/[;"\n]/.test(String(v))?'"'+String(v).replace(/"/g,'""')+'"':v).join(';')).join('\r\n'))});
   await saveFile('Rechnungsarchiv_'+Z.l.replace(/\W+/g,'_')+'.zip',zipBlob(files));
