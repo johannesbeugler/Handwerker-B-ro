@@ -1092,15 +1092,34 @@ function lagerGruppe(a){
   if(/(rohr|kanal|schelle)/.test(n))return 'Rohr & Kanal';
   return 'Sonstiges';
 }
+/* Lager pro Person */
+const LAGER=()=>{const l=KAEUFER().slice(2).map(x=>x[0]);return l.length?l:['Lager']};
+const lagerKurz=n=>String(n||'').split(' ')[0];
+function bestMap(a){const L=LAGER();if(a.bestaende&&typeof a.bestaende==='object'){const m={};for(const l of L)m[l]=num(a.bestaende[l]);for(const [k,v] of Object.entries(a.bestaende))if(!(k in m)&&num(v))m[k]=num(v);return m}const m={};L.forEach((l,i)=>m[l]=i?0:num(a.bestand));return m}
+const bestOf=(a,l)=>l?num(bestMap(a)[l]):num(a.bestand);
+function bestSet(a,l,v){const m=bestMap(a);m[l]=r2(num(v));a.bestaende=m;a.bestand=r2(Object.values(m).reduce((x,y)=>x+num(y),0))}
+const bestAdd=(a,l,d)=>bestSet(a,l,bestOf(a,l)+num(d));
+const aktLager=()=>{const L=LAGER();if(L.includes(q.lagerSel))return q.lagerSel;let v='';try{v=localStorage.getItem('hwb_lager')||''}catch{}return L.includes(v)?v:(L.includes(lastKaeufer())?lastKaeufer():L[0])};
+const lagerSel=()=>LAGER().includes(q.lagerSel)?q.lagerSel:'';
+const bestTxt=a=>{const L=LAGER();if(L.length<2)return '';const m=bestMap(a);return L.map(l=>lagerKurz(l)+' '+fmt(num(m[l]),3)).join(' · ')};
+async function umlagern(){
+  const a=await pickArtikel();if(!a)return;const L=LAGER();if(L.length<2){toast('Nur ein Lager vorhanden');return}
+  const m=bestMap(a);const v=await form('Umlagern: '+a.name,[{k:'von',label:'Von Lager',type:'select',opts:L.map(l=>[l,l+' ('+fmt(num(m[l]),3)+' '+(a.einheit||'')+')']),v:L[0]},{k:'nach',label:'Nach Lager',type:'select',opts:L.map(l=>[l,l]),v:L[1]},{k:'menge',label:`Menge (${a.einheit||'Stk'})`,dec:1}],'Umlagern');
+  if(!v||!num(v.menge)||v.von===v.nach)return;
+  bestAdd(a,v.von,-num(v.menge));bestAdd(a,v.nach,num(v.menge));await put('artikel',a);
+  await put('buchungen',{id:uid(),typ:'umlagerung',quelle:'lager',datum:today(),baustelleId:'',artikelId:a.id,name:a.name,menge:num(v.menge),einheit:a.einheit,ek:num(a.ek),auf:auf(),lager:v.von,nach:v.nach});
+  toast(`${fmt(num(v.menge),3)} ${a.einheit||''} von ${lagerKurz(v.von)} zu ${lagerKurz(v.nach)}`);render();
+}
 function lagerUebersicht(qq){
   const arts=all('artikel').filter(a=>match(qq,a.nr,a.name));
   if(!all('artikel').length)return '<div class="empty">Noch kein Material im Lager. Übernimm Artikel aus dem Elektro-Katalog oder per Foto vom Lieferschein.</div>';
-  const da=arts.filter(a=>num(a.bestand)>0),leer=arts.filter(a=>num(a.bestand)<=0),low=da.filter(a=>num(a.min)>0&&num(a.bestand)<num(a.min));
+  const LS=lagerSel(),B=a=>bestOf(a,LS);
+  const da=arts.filter(a=>B(a)>0),leer=arts.filter(a=>B(a)<=0),low=da.filter(a=>num(a.min)>0&&B(a)<num(a.min));
   const g={};for(const a of da)(g[lagerGruppe(a)]??=[]).push(a);
-  const card=a=>{const lw=num(a.bestand)<=0||(num(a.min)>0&&num(a.bestand)<num(a.min));return `<button class="item stock${lw?' low':''}" data-open="artikel" data-id="${esc(a.id)}"><span><span class="t">${esc(a.name)}</span><span class="s">${a.nr?esc(a.nr)+' · ':''}EK ${eur(a.ek)}${lw&&num(a.bestand)>0?' · unter Mindestbestand ('+fmt(num(a.min),3)+')':''}</span></span><span class="qty">${fmt(num(a.bestand),3)}<small>${esc(a.einheit)}</small></span></button>`};
-  return `<div class="grid mini" style="margin-bottom:16px"><div class="card kpi"><b>${da.length}</b><span>Artikel vorrätig</span></div><div class="card kpi"><b>${eur(da.reduce((x,a)=>x+num(a.bestand)*num(a.ek),0))}</b><span>Lagerwert (EK)</span></div><div class="card kpi ${low.length+leer.length?'warn':''}"><b>${low.length+leer.length}</b><span>leer oder knapp</span></div></div>
+  const card=a=>{const lw=B(a)<=0||(num(a.min)>0&&B(a)<num(a.min));return `<button class="item stock${lw?' low':''}" data-open="artikel" data-id="${esc(a.id)}"><span><span class="t">${esc(a.name)}</span><span class="s">${a.nr?esc(a.nr)+' · ':''}EK ${eur(a.ek)}${lw&&B(a)>0?' · unter Mindestbestand ('+fmt(num(a.min),3)+')':''}${!LS&&bestTxt(a)?' · '+esc(bestTxt(a)):''}</span></span><span class="qty">${fmt(B(a),3)}<small>${esc(a.einheit)}</small></span></button>`};
+  return `<div class="grid mini" style="margin-bottom:16px"><div class="card kpi"><b>${da.length}</b><span>Artikel vorrätig</span></div><div class="card kpi"><b>${eur(da.reduce((x,a)=>x+B(a)*num(a.ek),0))}</b><span>Lagerwert (EK)${LS?' '+esc(lagerKurz(LS)):' gesamt'}</span></div><div class="card kpi ${low.length?'warn':''}"><b>${low.length}</b><span>unter Mindestbestand</span></div></div>
   ${Object.keys(g).sort().map(k=>`<section class="sec"><h3>${esc(k)} <span class="note">(${g[k].length})</span></h3><div class="list">${sortBy(g[k],a=>(a.name||'').toLowerCase()).map(card).join('')}</div></section>`).join('')||(qq?'<p class="note">Nichts Vorrätiges gefunden.</p>':'')}
-  ${leer.length?`<section class="sec"><h3>Nicht vorrätig <span class="note">(${leer.length})</span></h3><div class="list">${sortBy(leer,a=>(a.name||'').toLowerCase()).map(card).join('')}</div></section>`:''}`;
+  `;
 }
 function vLager(){
   const s=sub.lager,qq=q.lager||'';
@@ -1109,13 +1128,14 @@ function vLager(){
   else if(s==='katalog')body=katView(qq);
   else if(s==='artikel'){
     const l=sortBy(all('artikel').filter(a=>match(qq,a.nr,a.name)),a=>(a.name||'').toLowerCase());
-    body=l.length?`<div class="scroll"><table class="stack"><thead><tr><th>Art.-Nr.</th><th>Bezeichnung</th><th class="n">Bestand</th><th class="n">EK</th><th class="n">VK netto (+${fmt(auf())} %)</th><th class="n">Für Freunde (EK + ${fmt(F().klein?0:F().mwst)} % MwSt.)</th>${F().klein?'':`<th class="n">VK brutto (+${fmt(F().mwst)} % MwSt.)</th>`}</tr></thead><tbody>${l.map(a=>`<tr data-open="artikel" data-id="${esc(a.id)}" class="${num(a.min)>0&&num(a.bestand)<num(a.min)?'low':''}"><td>${esc(a.nr)}</td><td><b>${esc(a.name)}</b></td><td class="n">${fmt(num(a.bestand),3)} ${esc(a.einheit)}</td><td class="n">${eur(a.ek)}</td><td class="n">${eur(vkOf(a.ek,a.aufschlag||null))}</td><td class="n">${eur(r2(num(a.ek)*(1+(F().klein?0:num(F().mwst))/100)))}</td>${F().klein?'':`<td class="n"><b>${eur(r2(vkOf(a.ek,a.aufschlag||null)*(1+num(F().mwst)/100)))}</b></td>`}</tr>`).join('')}</tbody></table></div><p class="note">Rot = unter Mindestbestand. Lagerwert (EK): <b>${eur(l.reduce((x,a)=>x+num(a.bestand)*num(a.ek),0))}</b></p>`:'<div class="empty">Noch kein Material im Lager. Lege Artikel einzeln an oder füge eine ganze Liste ein (z. B. aus Excel kopiert).</div>';
+    body=l.length?`<div class="scroll"><table class="stack"><thead><tr><th>Art.-Nr.</th><th>Bezeichnung</th><th class="n">Bestand</th><th class="n">EK</th><th class="n">VK netto (+${fmt(auf())} %)</th><th class="n">Für Freunde (EK + ${fmt(F().klein?0:F().mwst)} % MwSt.)</th>${F().klein?'':`<th class="n">VK brutto (+${fmt(F().mwst)} % MwSt.)</th>`}</tr></thead><tbody>${l.map(a=>`<tr data-open="artikel" data-id="${esc(a.id)}" class="${num(a.min)>0&&bestOf(a,lagerSel())<num(a.min)?'low':''}"><td>${esc(a.nr)}</td><td><b>${esc(a.name)}</b></td><td class="n">${fmt(bestOf(a,lagerSel()),3)} ${esc(a.einheit)}${!lagerSel()&&bestTxt(a)?`<br><span class="note">${esc(bestTxt(a))}</span>`:''}</td><td class="n">${eur(a.ek)}</td><td class="n">${eur(vkOf(a.ek,a.aufschlag||null))}</td><td class="n">${eur(r2(num(a.ek)*(1+(F().klein?0:num(F().mwst))/100)))}</td>${F().klein?'':`<td class="n"><b>${eur(r2(vkOf(a.ek,a.aufschlag||null)*(1+num(F().mwst)/100)))}</b></td>`}</tr>`).join('')}</tbody></table></div><p class="note">Rot = unter Mindestbestand. Lagerwert (EK${lagerSel()?' '+esc(lagerKurz(lagerSel())):' gesamt'}): <b>${eur(l.reduce((x,a)=>x+bestOf(a,lagerSel())*num(a.ek),0))}</b></p>`:'<div class="empty">Noch kein Material im Lager. Lege Artikel einzeln an oder füge eine ganze Liste ein (z. B. aus Excel kopiert).</div>';
   }else{
-    const l=sortBy(all('buchungen').filter(b=>match(qq,b.name,nameB(b.baustelleId))),b=>(b.datum||'')+(b.geaendert||''),true).slice(0,300);
-    body=l.length?`<div class="scroll"><table class="stack"><thead><tr><th>Datum</th><th>Art</th><th>Material</th><th class="n">Menge</th><th>Baustelle</th><th class="n">VK</th></tr></thead><tbody>${l.map(b=>`<tr data-open="buchung" data-id="${esc(b.id)}"><td>${esc(dDE(b.datum))}</td><td>${b.typ==='eingang'?'<span class="tag ok">Eingang</span>':b.quelle==='einkauf'?'<span class="tag pri">Einkauf</span>':'<span class="tag acc">Entnahme</span>'}${b.rechnungId?' <span class="tag">berechnet</span>':''}</td><td>${esc(b.name)}</td><td class="n">${fmt(num(b.menge),3)} ${esc(b.einheit)}</td><td>${esc(nameB(b.baustelleId))}${b.regieId?' <span class="note">(Regie)</span>':''}</td><td class="n">${b.typ==='eingang'?'':eur(r2(num(b.menge)*vkOf(b.ek,b.auf)))}</td></tr>`).join('')}</tbody></table></div>`:'<div class="empty">Noch keine Buchungen.</div>';
+    const LS=lagerSel();const l=sortBy(all('buchungen').filter(b=>(!LS||b.quelle!=='lager'||(b.lager||LAGER()[0])===LS||b.nach===LS)&&match(qq,b.name,nameB(b.baustelleId),b.lager)),b=>(b.datum||'')+(b.geaendert||''),true).slice(0,300);
+    body=l.length?`<div class="scroll"><table class="stack"><thead><tr><th>Datum</th><th>Art</th><th>Lager</th><th>Material</th><th class="n">Menge</th><th>Baustelle</th><th class="n">VK</th></tr></thead><tbody>${l.map(b=>`<tr data-open="buchung" data-id="${esc(b.id)}"><td>${esc(dDE(b.datum))}</td><td>${b.typ==='umlagerung'?'<span class="tag">Umlagerung</span>':b.typ==='eingang'?'<span class="tag ok">Eingang</span>':b.quelle==='einkauf'?'<span class="tag pri">Einkauf</span>':'<span class="tag acc">Entnahme</span>'}${b.rechnungId?' <span class="tag">berechnet</span>':''}</td><td>${b.quelle==='lager'?esc(lagerKurz(b.lager||LAGER()[0]))+(b.nach?' → '+esc(lagerKurz(b.nach)):''):''}</td><td>${esc(b.name)}</td><td class="n">${fmt(num(b.menge),3)} ${esc(b.einheit)}</td><td>${esc(nameB(b.baustelleId))}${b.regieId?' <span class="note">(Regie)</span>':''}</td><td class="n">${b.typ==='eingang'||b.typ==='umlagerung'?'':eur(r2(num(b.menge)*vkOf(b.ek,b.auf)))}</td></tr>`).join('')}</tbody></table></div>`:'<div class="empty">Noch keine Buchungen.</div>';
   }
-  return `<div class="head"><h1>Lager</h1><div class="bar"><input class="search" id="q_lager" placeholder="Suchen …" value="${esc(qq)}"><button class="p" data-go="buchen">Material auf Baustelle buchen</button></div></div>
-  <div class="sub"><button class="${s==='uebersicht'?'on':''}" data-sub="uebersicht">Übersicht</button><button class="${s==='artikel'?'on':''}" data-sub="artikel">Preisliste</button><button class="${s==='buchungen'?'on':''}" data-sub="buchungen">Buchungen</button><button class="${s==='katalog'?'on':''}" data-sub="katalog">Elektro-Katalog</button><span style="flex:1"></span><button data-go="newArtikel">+ Artikel</button><button data-go="eingang">Wareneingang</button><button data-go="importArtikel">Liste einfügen</button><button data-go="photoLager">📷 Aus Foto</button><button data-go="voiceLager" class="mic">🎤 Sprechen / Text</button></div>${body}`;
+  if(lagerSel()){try{localStorage.setItem('hwb_lager',lagerSel())}catch{}}
+  return `<div class="head"><h1>Lager${lagerSel()?' – '+esc(lagerKurz(lagerSel())):LAGER().length>1?' – gesamt':''}</h1><div class="bar">${LAGER().length>1?`<select id="q_lagerSel" aria-label="Welches Lager"><option value="">Alle Lager gesamt</option>${LAGER().map(l=>`<option value="${esc(l)}" ${l===q.lagerSel?'selected':''}>Lager ${esc(l)}</option>`).join('')}</select>`:''}<input class="search" id="q_lager" placeholder="Suchen …" value="${esc(qq)}"><button class="p" data-go="buchen">Material auf Baustelle buchen</button></div></div>
+  <div class="sub"><button class="${s==='uebersicht'?'on':''}" data-sub="uebersicht">Übersicht</button><button class="${s==='artikel'?'on':''}" data-sub="artikel">Preisliste</button><button class="${s==='buchungen'?'on':''}" data-sub="buchungen">Buchungen</button><button class="${s==='katalog'?'on':''}" data-sub="katalog">Elektro-Katalog</button><span style="flex:1"></span><button data-go="newArtikel">+ Artikel</button><button data-go="eingang">Wareneingang</button>${LAGER().length>1?'<button data-go="umlagern">Umlagern</button>':''}<button data-go="importArtikel">Liste einfügen</button><button data-go="photoLager">📷 Aus Foto</button><button data-go="voiceLager" class="mic">🎤 Sprechen / Text</button></div>${body}`;
 }
 function vBaustellen(){
   const qq=q.baustellen||'';const l=sortBy(all('baustellen').filter(b=>match(qq,b.name,b.adresse,nameK(b.kundeId))),b=>(b.status==='aktiv'?'0':'1')+(b.name||'').toLowerCase());
@@ -1180,7 +1200,7 @@ document.addEventListener('click',e=>{
   const g=e.target.closest('[data-go]');if(g&&!g.closest('#ed'))go(g.dataset.go);
 });
 function go(a,arg){
-  ({newRegie:()=>edRegie(null,arg),newAngebot:()=>edDok(null,'angebot',arg),newRechnung:()=>edDok(null,'rechnung',arg),buchen:()=>edBuchen(arg),newBaustelle:()=>edBaustelle(null),newKunde:()=>edKunde(null),newArtikel:()=>edArtikel(null),eingang:()=>wareneingang(arg),importArtikel:importArtikel,photoLager:photoToLager,belegFoto:()=>belegeErfassen().then(n=>{if(n){sub.buchhaltung='belege';if(view!=='buchhaltung')location.hash='buchhaltung';else render()}}),newBeleg:()=>edBeleg(null),newJournal:()=>edJournal(null),newTermin:()=>edTermin(null),auslagenCsv,icsAlle,stundenCsv,stundenPdf,exportArchiv,anfang:anfangsbestand,exportCsv,exportMappe,voiceLager:voiceLager,backup:backupAlle})[a]?.();
+  ({newRegie:()=>edRegie(null,arg),newAngebot:()=>edDok(null,'angebot',arg),newRechnung:()=>edDok(null,'rechnung',arg),buchen:()=>edBuchen(arg),newBaustelle:()=>edBaustelle(null),newKunde:()=>edKunde(null),newArtikel:()=>edArtikel(null),eingang:()=>wareneingang(arg),importArtikel:importArtikel,photoLager:photoToLager,belegFoto:()=>belegeErfassen().then(n=>{if(n){sub.buchhaltung='belege';if(view!=='buchhaltung')location.hash='buchhaltung';else render()}}),newBeleg:()=>edBeleg(null),newJournal:()=>edJournal(null),newTermin:()=>edTermin(null),umlagern,auslagenCsv,icsAlle,stundenCsv,stundenPdf,exportArchiv,anfang:anfangsbestand,exportCsv,exportMappe,voiceLager:voiceLager,backup:backupAlle})[a]?.();
 }
 
 /* ---------- Editor-Rahmen ---------- */
@@ -1432,10 +1452,10 @@ function katView(qq){
 }
 async function katAdd(n){
   const k=KAT.find(x=>x.n===n);if(!k)return;
-  const v=await form('Ins Lager übernehmen',[{k:'name',label:'Bezeichnung',v:k.n},{k:'nr',label:'Artikel-Nr. (optional)'},{k:'einheit',label:'Einheit',v:k.e},{k:'ek',label:'EK € netto pro Einheit',dec:1},{k:'bestand',label:'Bestand',v:'0',dec:1}],'Übernehmen');
+  const v=await form('Ins Lager übernehmen',[{k:'name',label:'Bezeichnung',v:k.n},{k:'nr',label:'Artikel-Nr. (optional)'},{k:'einheit',label:'Einheit',v:k.e},{k:'ek',label:'EK € netto pro Einheit',dec:1},{k:'bestand',label:'Bestand',v:'0',dec:1},...(LAGER().length>1?[{k:'lager',label:'In Lager',type:'select',opts:LAGER().map(l=>[l,l]),v:aktLager()}]:[])],'Übernehmen');
   if(!v||!v.name.trim())return;
-  const a={id:uid(),nr:v.nr,name:v.name.trim(),einheit:v.einheit||k.e,ek:num(v.ek),bestand:num(v.bestand),min:0,aufschlag:null};await put('artikel',a);
-  if(num(v.bestand))await put('buchungen',{id:uid(),typ:'eingang',quelle:'lager',datum:today(),baustelleId:'',artikelId:a.id,name:a.name,menge:num(v.bestand),einheit:a.einheit,ek:a.ek,auf:auf()});
+  const lg=v.lager||aktLager();const a={id:uid(),nr:v.nr,name:v.name.trim(),einheit:v.einheit||k.e,ek:num(v.ek),bestand:0,min:0,aufschlag:null};bestSet(a,lg,num(v.bestand));await put('artikel',a);
+  if(num(v.bestand))await put('buchungen',{id:uid(),typ:'eingang',quelle:'lager',lager:lg,datum:today(),baustelleId:'',artikelId:a.id,name:a.name,menge:num(v.bestand),einheit:a.einheit,ek:a.ek,auf:auf()});
   toast(a.name+' ist jetzt im Lager');render();
 }
 
@@ -1577,7 +1597,7 @@ async function photoMaterial(mode){
         <div class="bar"><button value="">Abbrechen</button><button type="button" class="p" id="phGo" ${files.length?'':'disabled'}>Material erkennen</button></div>`;
       else dlgForm.innerHTML=`<h2>Erkanntes Material prüfen</h2>${info.lieferant?`<p class="note" style="margin:0">${esc(info.lieferant)}${info.datum?' · '+esc(dDE(info.datum)):''}</p>`:''}
         <div style="max-height:55vh;overflow:auto">${lines.map(row).join('')||'<p>Es wurde kein Material erkannt.</p>'}</div>
-        ${mode==='lager'?'<label class="chk"><input type="checkbox" id="phIn" checked> Mengen als Wareneingang in den Bestand buchen</label>':''}
+        ${mode==='lager'?`<label class="chk"><input type="checkbox" id="phIn" checked> Mengen als Wareneingang in den Bestand buchen${LAGER().length>1?' (Lager '+esc(aktLager())+')':''}</label>`:''}
         <p class="note" style="margin:0">Haken weg = Position wird nicht übernommen. Auf den EK kommt dein Aufschlag von ${fmt(auf())} %.</p>
         <div class="bar"><button type="button" id="phBack">Zurück</button><button value="">Abbrechen</button><button type="button" class="p" id="phOk">Übernehmen</button></div>`;
     };
@@ -1621,39 +1641,41 @@ Lager (id | Art.-Nr. | Bezeichnung | Einheit): ${JSON.stringify(all('artikel').m
   });
 }
 async function photoToLager(){
-  const r=await photoMaterial('lager');if(!r)return;let neu=0,upd=0;
+  const r=await photoMaterial('lager');if(!r)return;let neu=0,upd=0;const lg=aktLager();
   for(const l of r.lines){
     let a=l.artikelId&&S.artikel[l.artikelId];
-    if(a){if(l.ek!=null&&num(l.ek))a.ek=num(l.ek);if(r.eingang)a.bestand=r2(num(a.bestand)+num(l.menge));upd++}
-    else{a={id:uid(),nr:l.nr||'',name:l.bez.trim(),einheit:l.einheit||'Stk',ek:num(l.ek),bestand:r.eingang?num(l.menge):0,min:0,aufschlag:null};neu++}
+    if(a){if(l.ek!=null&&num(l.ek))a.ek=num(l.ek);if(r.eingang)bestAdd(a,lg,num(l.menge));upd++}
+    else{a={id:uid(),nr:l.nr||'',name:l.bez.trim(),einheit:l.einheit||'Stk',ek:num(l.ek),bestand:0,min:0,aufschlag:null};if(r.eingang)bestSet(a,lg,num(l.menge));neu++}
     await put('artikel',a);
-    if(r.eingang)await put('buchungen',{id:uid(),typ:'eingang',quelle:'lager',datum:r.datum||today(),baustelleId:'',artikelId:a.id,name:a.name,menge:num(l.menge),einheit:a.einheit,ek:num(a.ek),auf:auf()});
+    if(r.eingang)await put('buchungen',{id:uid(),typ:'eingang',quelle:'lager',lager:lg,datum:r.datum||today(),baustelleId:'',artikelId:a.id,name:a.name,menge:num(l.menge),einheit:a.einheit,ek:num(a.ek),auf:auf()});
   }
-  toast(`${neu} neue Artikel, ${upd} aktualisiert`);render();
+  toast(`${neu} neue Artikel, ${upd} aktualisiert${r.eingang&&LAGER().length>1?' (Lager '+lagerKurz(lg)+')':''}`);render();
 }
 const photoRows=r=>r.lines.map(l=>{const a=l.artikelId&&S.artikel[l.artikelId];return {artikelId:a?a.id:'',bez:a?a.name:l.bez,menge:num(l.menge),einheit:a?a.einheit:(l.einheit||'Stk'),ek:l.ek!=null?num(l.ek):num(a?.ek),auf:a?(a.aufschlag||auf()):auf()}});
 
 /* ---------- Lagerbuchungen ---------- */
-async function bookOut(lines,{baustelleId,datum,regieId=''}){
+async function bookOut(lines,{baustelleId,datum,regieId='',lager=''}){const lg=LAGER().includes(lager)?lager:aktLager();
   for(const m of lines){
     if(!num(m.menge)||!(m.bez||'').trim())continue;
     const a=m.artikelId?S.artikel[m.artikelId]:null;
-    const b={id:uid(),typ:'ausgang',quelle:a?'lager':'einkauf',datum,baustelleId,regieId,artikelId:a?a.id:'',name:m.bez,menge:num(m.menge),einheit:m.einheit||'',ek:num(m.ek),auf:m.auf??auf(),rechnungId:''};
+    const b={id:uid(),typ:'ausgang',quelle:a?'lager':'einkauf',...(a?{lager:lg}:{}),datum,baustelleId,regieId,artikelId:a?a.id:'',name:m.bez,menge:num(m.menge),einheit:m.einheit||'',ek:num(m.ek),auf:m.auf??auf(),rechnungId:''};
     await put('buchungen',b);
-    if(a){a.bestand=r2(num(a.bestand)-num(m.menge));await put('artikel',a)}
+    if(a){bestAdd(a,lg,-num(m.menge));await put('artikel',a)}
   }
 }
 async function unbook(filter){
   for(const b of all('buchungen').filter(filter)){
-    if(b.typ==='ausgang'&&b.quelle==='lager'&&S.artikel[b.artikelId]){const a=S.artikel[b.artikelId];a.bestand=r2(num(a.bestand)+num(b.menge));await put('artikel',a)}
-    if(b.typ==='eingang'&&S.artikel[b.artikelId]){const a=S.artikel[b.artikelId];a.bestand=r2(num(a.bestand)-num(b.menge));await put('artikel',a)}
+    const lb=b.lager||LAGER()[0];
+    if(b.typ==='ausgang'&&b.quelle==='lager'&&S.artikel[b.artikelId]){const a=S.artikel[b.artikelId];bestAdd(a,lb,num(b.menge));await put('artikel',a)}
+    if(b.typ==='eingang'&&S.artikel[b.artikelId]){const a=S.artikel[b.artikelId];bestAdd(a,lb,-num(b.menge));await put('artikel',a)}
+    if(b.typ==='umlagerung'&&S.artikel[b.artikelId]){const a=S.artikel[b.artikelId];bestAdd(a,lb,num(b.menge));if(b.nach)bestAdd(a,b.nach,-num(b.menge));await put('artikel',a)}
     await del('buchungen',b.id);
   }
 }
 function edBuchen(bsId){
-  const cur={id:uid(),datum:today(),baustelleId:bsId||'',material:[{artikelId:'',bez:'',menge:1,einheit:'Stk',ek:0,auf:auf()}]};
+  const cur={id:uid(),datum:today(),baustelleId:bsId||'',lager:aktLager(),material:[{artikelId:'',bez:'',menge:1,einheit:'Stk',ek:0,auf:auf()}]};
   openEd({cur,isNew:true,title:'Material auf Baustelle buchen',draw(){redraw()},
-   html(c){return `<div class="blk"><div class="f2">${sel('baustelleId','Baustelle',c.baustelleId,bsOpts())}${inp('datum','Datum',c.datum,'type="date"')}</div></div>
+   html(c){return `<div class="blk"><div class="f2">${sel('baustelleId','Baustelle',c.baustelleId,bsOpts())}${inp('datum','Datum',c.datum,'type="date"')}${LAGER().length>1?sel('lager','Aus welchem Lager',c.lager,LAGER().map(l=>[l,l])):''}</div></div>
    <div class="blk" data-rows><h3>Material <span class="bar"><button class="sm" data-act="photo">📷 Aus Foto</button><button class="sm" data-act="addrow">+ Zeile</button></span></h3>${c.material.map((m,i)=>matRow(m,i)).join('')}<p class="note">Lagermaterial wird vom Bestand abgebucht. Eingekauftes Material (direkt beim Händler gekauft) wird nur der Baustelle zugeordnet. Auf alles kommt der Aufschlag von ${fmt(auf())} %.</p></div>
    <div class="bar"><button class="p" data-act="save">Buchen</button></div>`},
    async change(t,k,o){if(k==='baustelleId'){await handleNeu(t,k,o);return}if(t.dataset.arr)matChange(t,k,o)},
@@ -1663,10 +1685,10 @@ function edBuchen(bsId){
 }
 async function wareneingang(){
   const a=await pickArtikel();if(!a)return;
-  const v=await form('Wareneingang: '+a.name,[{k:'menge',label:`Menge (${a.einheit||'Stk'})`,dec:1},{k:'ek',label:'Einkaufspreis € netto pro Einheit',v:fmt(num(a.ek),3),dec:1},{k:'datum',label:'Datum',type:'date',v:today()}],'Einbuchen');
+  const v=await form('Wareneingang: '+a.name,[{k:'menge',label:`Menge (${a.einheit||'Stk'})`,dec:1},{k:'ek',label:'Einkaufspreis € netto pro Einheit',v:fmt(num(a.ek),3),dec:1},{k:'datum',label:'Datum',type:'date',v:today()},...(LAGER().length>1?[{k:'lager',label:'In Lager',type:'select',opts:LAGER().map(l=>[l,l]),v:aktLager()}]:[])],'Einbuchen');
   if(!v||!num(v.menge))return;
-  a.bestand=r2(num(a.bestand)+num(v.menge));if(num(v.ek))a.ek=num(v.ek);await put('artikel',a);
-  await put('buchungen',{id:uid(),typ:'eingang',quelle:'lager',datum:v.datum||today(),baustelleId:'',artikelId:a.id,name:a.name,menge:num(v.menge),einheit:a.einheit,ek:num(a.ek),auf:auf()});
+  const lg=v.lager||aktLager();bestAdd(a,lg,num(v.menge));if(num(v.ek))a.ek=num(v.ek);await put('artikel',a);
+  await put('buchungen',{id:uid(),typ:'eingang',quelle:'lager',lager:lg,datum:v.datum||today(),baustelleId:'',artikelId:a.id,name:a.name,menge:num(v.menge),einheit:a.einheit,ek:num(a.ek),auf:auf()});
   toast(`${fmt(num(v.menge))} ${a.einheit||''} ${a.name} eingebucht`);render();
 }
 async function buchungInfo(b){
@@ -1674,18 +1696,18 @@ async function buchungInfo(b){
   const txt=`${dDE(b.datum)} · ${fmt(num(b.menge),3)} ${b.einheit||''} ${b.name}${b.baustelleId?' → '+nameB(b.baustelleId):''}`;
   if(b.regieId){const r=await ask('Buchung aus Regiebericht',txt+'. Diese Buchung gehört zu einem Regiebericht und wird dort bearbeitet.',[['Schließen',''],['Regiebericht öffnen','ok','p']]);if(r==='ok'&&S.regie[b.regieId])edRegie(S.regie[b.regieId]);return}
   if(b.rechnungId){await ask('Buchung',txt+'. Bereits in einer Rechnung berechnet.',[['OK','']]);return}
-  if(await ask('Buchung stornieren?',txt+(b.quelle==='lager'?'. Die Menge wird dem Lagerbestand wieder gutgeschrieben.':'.'),[['Abbrechen',''],['Stornieren','ok','a']])==='ok'){await unbook(x=>x.id===b.id);toast('Storniert');render()}
+  if(await ask('Buchung stornieren?',txt+(b.typ==='umlagerung'?'. Die Umlagerung wird rückgängig gemacht.':b.quelle==='lager'?'. Die Menge wird dem Lagerbestand'+(LAGER().length>1?' ('+lagerKurz(b.lager||LAGER()[0])+')':'')+' wieder gutgeschrieben.':'.'),[['Abbrechen',''],['Stornieren','ok','a']])==='ok'){await unbook(x=>x.id===b.id);toast('Storniert');render()}
 }
 
 /* ---------- Artikel ---------- */
 function edArtikel(a){
   const isNew=!a;a=a?structuredClone(a):{id:uid(),nr:'',name:'',einheit:'Stk',ek:0,bestand:0,min:0,aufschlag:null,notiz:''};
   openEd({col:'artikel',cur:a,isNew,title:isNew?'Neuer Artikel':a.name,draw(){redraw()},
-   html(a){const used=all('buchungen').filter(b=>b.artikelId===a.id).length;return `<div class="blk"><div class="f2">${inp('name','Bezeichnung',a.name,'data-ac autocomplete="off" placeholder="Tippen, z. B. fi 40 typ a"')}${inp('nr','Artikel-Nr.',a.nr)}</div><div class="f4">${inp('einheit','Einheit',a.einheit,'list="einheiten"')}${numI('ek','EK € netto',a.ek)}${numI('aufschlag',`Aufschlag % (leer = ${fmt(auf())})`,a.aufschlag)}${numI('bestand','Bestand',a.bestand)}${numI('min','Mindestbestand',a.min)}</div>
+   html(a){const used=all('buchungen').filter(b=>b.artikelId===a.id).length;return `<div class="blk"><div class="f2">${inp('name','Bezeichnung',a.name,'data-ac autocomplete="off" placeholder="Tippen, z. B. fi 40 typ a"')}${inp('nr','Artikel-Nr.',a.nr)}</div><div class="f4">${inp('einheit','Einheit',a.einheit,'list="einheiten"')}${numI('ek','EK € netto',a.ek)}${numI('aufschlag',`Aufschlag % (leer = ${fmt(auf())})`,a.aufschlag)}${LAGER().length>1?LAGER().map((l,i)=>numI('_bs_'+i,'Bestand '+esc(lagerKurz(l)),bestOf(a,l))).join(''):numI('bestand','Bestand',a.bestand)}${numI('min','Mindestbestand',a.min)}</div>
    <p>Verkaufspreis: <b id="vkA">${eur(vkOf(a.ek,a.aufschlag||null))}</b> netto pro ${esc(a.einheit)}${F().klein?'':` · <span id="vkB">${eur(r2(vkOf(a.ek,a.aufschlag||null)*(1+num(F().mwst)/100)))}</span> brutto inkl. ${fmt(F().mwst)} % MwSt.`}</p>${inp('notiz','Notiz / Lieferant',a.notiz)}
    <datalist id="einheiten">${['Stk','m','m²','m³','kg','l','Pkt','Rolle','Sack','Eimer','Psch','Std'].map(x=>`<option value="${x}">`).join('')}</datalist></div>
    ${isNew?'':`<div class="bar"><span class="note">${used} Buchungen</span><span style="flex:1"></span><button class="ghost" data-act="delete" style="color:var(--acc)">Artikel löschen</button></div>`}`},
-   change(t,k,o){if(k==='aufschlag'&&t.value.trim()==='')o.aufschlag=null;$('#vkA').textContent=eur(vkOf(o.ek,o.aufschlag||null));const vb=$('#vkB');if(vb)vb.textContent=eur(r2(vkOf(o.ek,o.aufschlag||null)*(1+num(F().mwst)/100)))},
+   change(t,k,o){if(k.startsWith('_bs_')){const l=LAGER()[+k.slice(4)];delete o[k];if(l)bestSet(o,l,num(t.value));return}if(k==='aufschlag'&&t.value.trim()==='')o.aufschlag=null;$('#vkA').textContent=eur(vkOf(o.ek,o.aufschlag||null));const vb=$('#vkB');if(vb)vb.textContent=eur(r2(vkOf(o.ek,o.aufschlag||null)*(1+num(F().mwst)/100)))},
    acts:{async delete(){if(await ask('Artikel löschen?','Bisherige Buchungen bleiben erhalten.',[['Abbrechen',''],['Löschen','ok','a']])!=='ok')return;await del('artikel',E.cur.id);closeEd(true)}},
    async onSave(a){if(!a.name.trim()){toast('Bitte eine Bezeichnung eingeben');throw new Error('x')}await put('artikel',a)}});
 }
@@ -1696,7 +1718,7 @@ async function importArtikel(){
     const p=line.split(/\t|;/).map(s=>s.trim());if(!p[0])continue;
     const ex=all('artikel').find(a=>a.name.toLowerCase()===p[0].toLowerCase());
     const a=ex||{id:uid(),nr:'',name:p[0],einheit:'Stk',ek:0,bestand:0,min:0,aufschlag:null};
-    if(p[1])a.einheit=p[1];if(p[2])a.ek=num(p[2]);if(p[3])a.bestand=num(p[3]);if(p[4])a.nr=p[4];
+    if(p[1])a.einheit=p[1];if(p[2])a.ek=num(p[2]);if(p[3])bestSet(a,aktLager(),num(p[3]));if(p[4])a.nr=p[4];
     await put('artikel',a);n++;
   }
   toast(n+' Artikel importiert');render();
@@ -1877,11 +1899,11 @@ async function applyVoiceLager(lines){
     let a=l.artikelId&&S.artikel[l.artikelId];
     if(!a){if(l.aktion==='abgang'){toast(`„${l.bez}“ ist nicht im Lager – übersprungen`);continue}a={id:uid(),nr:'',name:l.bez.trim(),einheit:l.einheit||'Stk',ek:num(l.ek),bestand:0,min:0,aufschlag:null}}
     if(l.ek!=null&&num(l.ek)&&l.aktion!=='abgang')a.ek=num(l.ek);
-    const alt=num(a.bestand),m=num(l.menge);
-    a.bestand=r2(l.aktion==='zugang'?alt+m:l.aktion==='abgang'?alt-m:m);
+    const lg=aktLager(),alt=bestOf(a,lg),m=num(l.menge);
+    bestSet(a,lg,l.aktion==='zugang'?alt+m:l.aktion==='abgang'?alt-m:m);
     await put('artikel',a);
-    const diff=r2(a.bestand-alt);
-    if(diff)await put('buchungen',{id:uid(),typ:diff>0?'eingang':'ausgang',quelle:'lager',datum:today(),baustelleId:'',artikelId:a.id,name:a.name,menge:Math.abs(diff),einheit:a.einheit,ek:num(a.ek),auf:auf(),notiz:l.aktion==='setzen'?'Inventur':''});
+    const diff=r2(bestOf(a,lg)-alt);
+    if(diff)await put('buchungen',{id:uid(),typ:diff>0?'eingang':'ausgang',quelle:'lager',lager:lg,datum:today(),baustelleId:'',artikelId:a.id,name:a.name,menge:Math.abs(diff),einheit:a.einheit,ek:num(a.ek),auf:auf(),notiz:l.aktion==='setzen'?'Inventur':''});
     n++;
   }
   toast(n+' Positionen übernommen');render();
