@@ -17,7 +17,7 @@ const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': 
 const err = (code, message) => Object.assign(new Error(message || code), { code });
 const loadScript = u => new Promise((res, rej) => { const s = document.createElement('script'); s.src = u; s.onload = res; s.onerror = () => rej(err('load_failed', u)); document.head.append(s) });
 const toast = m => window.HW?.toast ? HW.toast(m) : console.log(m);
-const setStatus = t => { const s = document.getElementById('phS'); if (s) s.textContent = t };
+const setStatus = t => { for (const id of ['phS', 'blS']) { const s = document.getElementById(id); if (s) s.textContent = t } };
 
 /* ---------- Downloads ---------- */
 const MIME = { pdf: 'application/pdf', json: 'application/json', xml: 'application/xml', csv: 'text/csv', ics: 'text/calendar', zip: 'application/zip' };
@@ -214,6 +214,205 @@ async function ocrMaterial(images, signal) {
   return r;
 }
 
+
+/* ---------- Belege offline auslesen (Tesseract + Regeln, ohne KI) ---------- */
+const ocrCache = new Map();
+async function blobKey(b) { const buf = new Uint8Array(await b.slice(0, 65536).arrayBuffer()); let h = 2166136261; for (let i = 0; i < buf.length; i += 7) h = Math.imul(h ^ buf[i], 16777619); return b.size + ':' + (h >>> 0) }
+async function ocrText(img, i, n, signal) {
+  const key = await blobKey(img).catch(() => null);
+  if (key && ocrCache.has(key)) return ocrCache.get(key);
+  if (signal?.aborted) throw err('cancelled');
+  const pre = n > 1 ? `Bild ${i + 1} von ${n}: ` : '';
+  setStatus(pre + 'Texterkennung auf dem Gerät wird vorbereitet …');
+  const w = await getOcr(m => { if (m.status === 'recognizing text') setStatus(pre + 'Text wird gelesen … ' + Math.round((m.progress || 0) * 100) + ' %') });
+  const { data } = await w.recognize(await prepImage(img));
+  if (signal?.aborted) throw err('cancelled');
+  if (key) { ocrCache.set(key, data.text); if (ocrCache.size > 30) ocrCache.delete(ocrCache.keys().next().value) }
+  return data.text;
+}
+const jsonAfter = (prompt, marker, end = '\n') => { const i = prompt.indexOf(marker); if (i < 0) return null; const rest = prompt.slice(i + marker.length); const j = rest.indexOf(end); try { return JSON.parse((j < 0 ? rest : rest.slice(0, j)).trim()) } catch { return null } };
+function promptInfo(prompt) {
+  return {
+    hist: jsonAfter(prompt, 'haben Vorrang: ') || {},
+    firma: jsonAfter(prompt, 'eigene Firma (', ', auch') || ['alka elektrotechnik'],
+    personen: jsonAfter(prompt, 'dann ihr Name: ', '. Kein') || [],
+    baustellen: jsonAfter(prompt, 'Baustellen (id | Name | Kunde): ') || []
+  };
+}
+const MONEY = /(?<![\d,.])(-?\d{1,3}(?:[.\s']\d{3})*[,.]\d{2}|-?\d+[,.]\d{2})(?![\d])-?/g;
+const moneys = l => [...String(l).replace(/(\d)\s+,\s*(\d{2})/g, '$1,$2').matchAll(MONEY)].map(m => { let v = m[1].replace(/\s|'/g, ''); if (/,\d{2}$/.test(v)) v = v.replace(/\./g, '').replace(',', '.'); else v = v.replace(/,/g, ''); let n = parseFloat(v); if (m[0].endsWith('-') && n > 0) n = -n; return n }).filter(n => !isNaN(n) && Math.abs(n) < 1e6);
+const r2o = n => Math.round(n * 100) / 100;
+const MARKEN = [
+  [/hornbach/i, 'Hornbach', 'material'], [/\bobi\b/i, 'OBI', 'material'], [/bauhaus/i, 'Bauhaus', 'material'], [/\btoom\b/i, 'toom Baumarkt', 'material'], [/hagebau/i, 'hagebaumarkt', 'material'], [/hellweg/i, 'Hellweg', 'material'], [/globus/i, 'Globus Baumarkt', 'material'], [/baywa/i, 'BayWa', 'material'],
+  [/sonepar/i, 'Sonepar', 'material'], [/rexel/i, 'Rexel', 'material'], [/hagemeyer/i, 'Hagemeyer', 'material'], [/obeta/i, 'Obeta', 'material'], [/zajadacz/i, 'Zajadacz', 'material'], [/\bfega\b/i, 'FEGA & Schmitt', 'material'], [/w[üu]e?rth/i, 'Würth', 'material'], [/hellmich/i, 'Hellmich', 'material'], [/\bwego\b/i, 'WEGO', 'material'], [/gienger/i, 'Gienger', 'material'], [/cordes/i, 'Cordes & Graefe', 'material'], [/conrad/i, 'Conrad', 'material'], [/reichelt/i, 'reichelt', 'material'], [/amazon/i, 'Amazon', 'material'],
+  [/\baral\b/i, 'Aral', 'kraftstoff'], [/\bshell\b/i, 'Shell', 'kraftstoff'], [/\besso\b/i, 'Esso', 'kraftstoff'], [/totalenergies|\btotal\s+tankstelle/i, 'TotalEnergies', 'kraftstoff'], [/\bjet\b/i, 'JET', 'kraftstoff'], [/\bavia\b/i, 'AVIA', 'kraftstoff'], [/\bstar\b.*tank|orlen/i, 'star / ORLEN', 'kraftstoff'], [/\bagip\b|\beni\b/i, 'Eni', 'kraftstoff'], [/\bhem\b/i, 'HEM', 'kraftstoff'], [/raiffeisen.*tank/i, 'Raiffeisen Tankstelle', 'kraftstoff'],
+  [/telekom/i, 'Telekom', 'telefon'], [/vodafone/i, 'Vodafone', 'telefon'], [/telef[oó]nica|\bo2\b/i, 'O2 / Telefónica', 'telefon'], [/1\s*&\s*1/i, '1&1', 'telefon'],
+  [/deutsche post|\bdhl\b/i, 'Deutsche Post / DHL', 'buero'], [/deutsche bahn|\bdb fernverkehr|\bdb vertrieb/i, 'Deutsche Bahn', 'reise'], [/a\.?t\.?u\b/i, 'A.T.U', 'kfz']
+];
+const KAT_REGEL = [
+  [/tankstelle|kraftstoff|super\s*e?10|super\s*95|super\s*plus|diesel|adblue|liter|ladestrom|kwh.*laden|zapfs[äa]ule/i, 'kraftstoff'],
+  [/restaurant|gastst[äa]tte|gasthaus|pizzeria|imbiss|bewirtung|speisen|getr[äa]nke|trinkgeld|caf[eé]\b|b[äa]ckerei/i, 'bewirtung'],
+  [/hotel|[üu]bernachtung|parkhaus|parken|parkschein|maut|fahrkarte|ticket|bahncard/i, 'reise'],
+  [/werkstatt|reifen|inspektion|[öo]lwechsel|waschanlage|autow[äa]sche|hauptuntersuchung|t[üu]v\b|dekra/i, 'kfz'],
+  [/kfz-?versicherung|kfz-?steuer|leasing/i, 'kfzfix'],
+  [/mobilfunk|festnetz|internet|dsl\b|glasfaser/i, 'telefon'],
+  [/porto|briefmarke|druckerei|toner|papier|b[üu]robedarf/i, 'buero'],
+  [/lizenz|abo\b|abonnement|software|cloud/i, 'software'],
+  [/arbeitsschuh|sicherheitsschuh|arbeitshose|arbeitsjacke|handschuh|schutzbrille|warnweste/i, 'kleidung'],
+  [/bohrmaschine|akku-?schrauber|bohrhammer|s[äa]ge\b|zange|schraubendreher|werkzeug|messger[äa]t|pr[üu]fger[äa]t|leiter\b/i, 'werkzeug'],
+  [/kabel|leitung|nym|nyy|h07|schalter|steckdose|abzweigdose|installationsdose|ls-?schalter|fi-?schalter|leitungsschutz|sicherung|verteiler|klemme|wago|kabelkanal|leerrohr|d[üu]bel|schraube|lampe|leuchte|led\b|elektro/i, 'material']
+];
+const RX = {
+  datumKw: /(rechnungs|beleg|liefer|leistungs|bon)?-?datum|datum|date/i,
+  nr: /(?:rechnungs?|re|beleg|bon|quittungs?|kassenbon|invoice|transaktions|trans|vorgangs)[\s.\-]*(?:nr|nummer|no|#)\.?\s*[:#]?\s*([A-Z0-9][A-Z0-9\-\/.]{2,24})/i,
+  nr2: /\b(?:rechnung|invoice)\s+([A-Z]{0,4}[\-\/]?\d[\d\-\/]{3,20})\b/i,
+  seite: /(?:seite|blatt|page)\s*(\d{1,2})\s*(?:von|\/|of|v\.)\s*(\d{1,2})/i,
+  seiteNur: /(?:seite|blatt|page)\s*(\d{1,2})\b/i,
+  uebertrag: /[üu]bertrag|[üu]bertr\.|vortrag/i,
+  stark: /(zu\s*zahlen|zahlbetrag|rechnungsbetrag|gesamtbetrag|endbetrag|endsumme|gesamtsumme|summe\s*brutto|brutto\s*summe|bruttobetrag|gesamt\s*brutto|brutto\s*gesamt|rechnungssumme|total\s*eur|summe\s*eur|eur\s*summe|zu\s*zahlender\s*betrag)/i,
+  schwach: /\b(summe|gesamt|total|brutto|betrag|bar\s*bezahlt|bezahlt|kartenzahlung)\b/i,
+  nichtBrutto: /(netto|zwischensumme|zw\.?-?summe|[üu]bertrag|vortrag|mwst|ust|umsatzsteuer|mehrwertsteuer|steuer|skonto|gegeben|r[üu]ckgeld|rabatt|anzahlung|bereits)/i,
+  netto: /(netto|nettobetrag|warenwert|summe\s*netto|nettosumme|zwischensumme\s*netto)/i,
+  steuer: /(mwst|ust|umsatzsteuer|mehrwertsteuer|steuer|\bmw\b|vat)/i,
+  satz: /(?<![\d,])(19|7|16|5)[,.]?0{0,2}\s*%/
+};
+function parseBeleg(text, P) {
+  const raw = String(text || '');
+  const lines = raw.split(/\n/).map(l => l.replace(/[|_]+/g, ' ').replace(/\s+/g, ' ').trim()).filter(Boolean);
+  const low = raw.toLowerCase();
+  const r = { istBeleg: true, datum: null, lieferant: '', belegnr: '', text: '', kat: '', zahlart: '', saetze: [], brutto: 0, baustelleId: null, kaeufer: null, skonto: null };
+  const firmaRx = new RegExp((P.firma || []).filter(x => x && x.length >= 3).map(x => x.toLowerCase().split(/\s+/)[0].replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).concat(['alka']).join('|'), 'i');
+  // Lieferant: bekannte Marke, sonst Zeile mit Rechtsform, sonst erste sinnvolle Kopfzeile
+  let mk = MARKEN.find(m => m[0].test(raw));
+  if (mk) r.lieferant = mk[1];
+  else {
+    const kopf = lines.slice(0, 15).filter(l => !firmaRx.test(l));
+    const rf = kopf.find(l => /\b(gmbh|ag|kg|ohg|gbr|e\.\s?k\.|ug|mbh|e\.v\.|inh\.)\b/i.test(l) && /[a-zäöü]{3}/i.test(l));
+    const erste = kopf.find(l => /[a-zäöü]{4}/i.test(l) && !/(rechnung|quittung|beleg|kassenbon|lieferschein|seite|datum|kunde|tel|fax|www|@|straße|str\.|\d{5}\s)/i.test(l) && (l.match(/\d/g) || []).length < 4);
+    r.lieferant = (rf || erste || '').replace(/[^\wäöüÄÖÜß&.,\-+ ]/g, '').trim().slice(0, 60);
+  }
+  // Datum: bevorzugt neben „Datum“, sonst erstes Datum
+  const dRx = /\b(\d{1,2})[.\-\/](\d{1,2})[.\-\/](20\d{2}|\d{2})\b|\b(20\d{2})-(\d{2})-(\d{2})\b/;
+  const toIso = m => { if (!m) return null; let d, mo, y; if (m[4]) { y = m[4]; mo = m[5]; d = m[6] } else { d = m[1]; mo = m[2]; y = m[3].length === 2 ? '20' + m[3] : m[3] } if (+mo < 1 || +mo > 12 || +d < 1 || +d > 31) return null; return `${y}-${String(mo).padStart(2, '0')}-${String(d).padStart(2, '0')}` };
+  for (const l of lines) { if (RX.datumKw.test(l) && !/(liefer|leistungs).*bis|f[äa]llig|zahlbar/i.test(l)) { const iso = toIso(l.match(dRx)); if (iso) { r.datum = iso; break } } }
+  if (!r.datum) for (const l of lines) { if (/f[äa]llig|zahlbar bis|skonto/i.test(l)) continue; const iso = toIso(l.match(dRx)); if (iso) { r.datum = iso; break } }
+  // Rechnungsnummer
+  for (const l of lines) { const m = l.match(RX.nr) || l.match(RX.nr2); if (m && /\d/.test(m[1])) { r.belegnr = m[1].replace(/[.\-\/]+$/, ''); break } }
+  // Beträge
+  const pick = (rx, notRx) => { const c = []; lines.forEach((l, i) => { if (!rx.test(l) || (notRx && notRx.test(l))) return; let ms = moneys(l); if (!ms.length && lines[i + 1] && !/[a-zäöü]{3}/i.test(lines[i + 1])) ms = moneys(lines[i + 1]); if (ms.length) c.push({ v: ms[ms.length - 1], i }) }); return c };
+  let br = pick(RX.stark, /skonto|netto|mwst|ust\b|steuer/i);
+  if (!br.length) br = pick(RX.schwach, RX.nichtBrutto);
+  const gutschrift = /gutschrift|erstattung|retoure|r[üu]ckgabe/i.test(low);
+  const brutto = br.length ? br.reduce((a, b) => Math.abs(b.v) >= Math.abs(a.v) ? b : a).v : 0;
+  const nettoC = pick(RX.netto, /brutto|zwischensumme\s*brutto/i);
+  let netto = nettoC.length ? nettoC.reduce((a, b) => Math.abs(b.v) >= Math.abs(a.v) ? b : a).v : 0;
+  // Steuerzeilen je Satz
+  const proSatz = {};
+  for (let i = 0; i < lines.length; i++) {
+    const l = lines[i]; const sm = l.match(RX.satz); if (!sm || !(RX.steuer.test(l) || /^[a-c]\s|^\s*[a-c]\s*=|\b[a-c]\s*\d/i.test(l) || moneys(l).length >= 2)) continue;
+    if (/skonto|rabatt/i.test(l)) continue;
+    const satz = +sm[1] === 16 ? 19 : +sm[1] === 5 ? 7 : +sm[1]; const q = satz / 100;
+    const ms = moneys(l.replace(RX.satz, ' ')).filter(v => v !== 0);
+    let e = null;
+    if (ms.length >= 3) { for (let a = 0; a < ms.length && !e; a++) for (let b = 0; b < ms.length && !e; b++) for (let c = 0; c < ms.length && !e; c++) if (a !== b && b !== c && a !== c && Math.abs(ms[a] + ms[b] - ms[c]) < 0.03 && Math.abs(ms[a] * q - ms[b]) < Math.max(0.05, Math.abs(ms[a]) * 0.01)) e = { netto: ms[a], mwst: ms[b] } }
+    if (!e && ms.length >= 2) { const [x, y] = ms.slice(-2); for (const [n, m] of [[x, y], [y, x]]) if (!e && Math.abs(n * q - m) < Math.max(0.05, Math.abs(n) * 0.01)) e = { netto: n, mwst: m }; for (const [m, b] of [[x, y], [y, x]]) if (!e && Math.abs(b / (1 + q) * q - m) < Math.max(0.05, Math.abs(b) * 0.01)) e = { netto: r2o(b - m), mwst: m } }
+    if (!e && ms.length >= 1 && RX.steuer.test(l)) { const m = ms[ms.length - 1]; e = { netto: r2o(m / q), mwst: m, nurSteuer: true } }
+    if (e && (!proSatz[satz] || Math.abs(e.netto) > Math.abs(proSatz[satz].netto))) proSatz[satz] = { satz, ...e };
+  }
+  let saetze = Object.values(proSatz).map(s => ({ satz: s.satz, netto: r2o(s.netto), mwst: r2o(s.mwst), nurSteuer: s.nurSteuer }));
+  const sum = a => r2o(a.reduce((x, s) => x + s.netto + s.mwst, 0));
+  let total = brutto;
+  if (!total && saetze.length && !saetze.some(s => s.nurSteuer)) total = sum(saetze);
+  if (!total && netto && saetze.length === 1) total = r2o(netto + saetze[0].mwst);
+  if (total) {
+    if (saetze.length === 1 && saetze[0].nurSteuer) { const m = saetze[0].mwst; saetze = [{ satz: saetze[0].satz, netto: r2o(total - m), mwst: m }] }
+    if (!saetze.length || Math.abs(sum(saetze) - total) > Math.max(0.05, Math.abs(total) * 0.01)) {
+      if (saetze.length > 1 && saetze.every(s => !s.nurSteuer)) { /* mehrere Sätze, Summe passt nicht → Bruttosumme maßgeblich, auf größten Satz verteilen */ const rest = r2o(total - sum(saetze.slice(1))); const q = saetze[0].satz / 100; saetze[0] = { satz: saetze[0].satz, netto: r2o(rest / (1 + q)), mwst: r2o(rest - rest / (1 + q)) } }
+      else if (netto && Math.abs(netto) < Math.abs(total)) { const m = r2o(total - netto); const q = m / netto; const satz = Math.abs(q - 0.07) < 0.01 ? 7 : Math.abs(q - 0.19) < 0.01 ? 19 : 19; saetze = Math.abs(q - satz / 100) < 0.01 ? [{ satz, netto, mwst: m }] : [{ satz: 19, netto: r2o(total / 1.19), mwst: r2o(total - total / 1.19) }] }
+      else { const satz = saetze[0]?.satz || 19, q = satz / 100; saetze = [{ satz, netto: r2o(total / (1 + q)), mwst: r2o(total - total / (1 + q)) }] }
+    }
+  }
+  saetze = saetze.map(({ nurSteuer, ...s }) => s);
+  if (gutschrift) { total = -Math.abs(total); saetze = saetze.map(s => ({ ...s, netto: -Math.abs(s.netto), mwst: -Math.abs(s.mwst) })) }
+  r.saetze = saetze; r.brutto = r2o(total || 0);
+  // Skonto
+  const sk = raw.match(/(\d{1,2}(?:[,.]\d{1,2})?)\s*%\s*skonto|skonto[^\n%]{0,40}?(\d{1,2}(?:[,.]\d{1,2})?)\s*%/i);
+  if (sk && r.brutto) { const proz = num(sk[1] || sk[2]); const skl = lines.find(l => /skonto/i.test(l) && moneys(l).length); let mit = null; if (skl) { const ms = moneys(skl).filter(v => v < r.brutto && v > r.brutto * 0.85); if (ms.length) mit = ms[ms.length - 1] } if (!mit && proz > 0 && proz < 10) mit = r2o(r.brutto * (1 - proz / 100)); if (proz > 0 && proz < 10) r.skonto = { proz, bruttoMit: mit } }
+  // Zahlart
+  if (/girocard|ec-?karte|ec\s+cash|maestro|v\s?pay|visa|mastercard|kreditkarte|kartenzahlung|contactless|kontaktlos|debit/i.test(raw)) r.zahlart = 'karte';
+  else if (/paypal/i.test(raw)) r.zahlart = 'paypal';
+  else if (/r[üu]ckgeld|\bbar\b|barzahlung|bar bezahlt|gegeben/i.test(raw)) r.zahlart = 'bar';
+  else if (/lastschrift|wird.{0,30}abgebucht|bankeinzug|sepa-?mandat/i.test(raw)) r.zahlart = 'lastschrift';
+  else if (/zahlbar\s+(bis|innerhalb|sofort)|bitte [üu]berweisen|[üu]berweisung|zahlungsziel/i.test(raw)) r.zahlart = 'ueberweisung';
+  // Kategorie: eigene frühere Zuordnung > Marke > Stichworte
+  const hk = Object.entries(P.hist || {}).find(([k]) => k && (r.lieferant.toLowerCase() === k || (k.length >= 4 && low.includes(k))));
+  r.kat = hk ? hk[1] : mk ? mk[2] : (KAT_REGEL.find(([rx]) => rx.test(raw)) || [, 'sonstiges'])[1];
+  if (r.kat === 'material' && Math.abs(r.saetze.reduce((a, s) => a + s.netto, 0)) > 800 && /(maschine|ger[äa]t|laptop|notebook|computer|anh[äa]nger)/i.test(raw) && !mk) r.kat = 'anlage';
+  // Käufer
+  if (firmaRx.test(raw)) r.kaeufer = 'Firma';
+  else { const p = (P.personen || []).find(n => n && n.length >= 3 && low.includes(n.toLowerCase())); if (p) r.kaeufer = p }
+  // Baustelle
+  for (const [id, name, kunde] of P.baustellen || []) { const cand = [name, kunde].filter(x => x && x.length >= 4); if (cand.some(x => low.includes(String(x).toLowerCase()))) { r.baustelleId = id; break } }
+  // Kurztext
+  if (r.kat === 'material') { const pos = parseOcr(raw).positionen.map(p => p.bez).filter(b => b.length >= 4 && !/(str\.|stra(ß|ss)e|weg\b|platz\b|\d{5}|gmbh|\bag\b|\bkg\b|tel|fax|filiale|niederlassung|rechnung|kunde|zahlbar|iban)/i.test(b)).slice(0, 3); r.text = pos.join(', ').slice(0, 60) || 'Material' }
+  else r.text = ({ kraftstoff: 'Kraftstoff', bewirtung: 'Bewirtung', reise: 'Reisekosten', kfz: 'Kfz-Werkstatt', telefon: 'Telefon / Internet', buero: 'Büro / Porto' })[r.kat] || '';
+  // Seiteninfo für das Zusammenfassen
+  const sm = raw.match(RX.seite) || raw.match(RX.seiteNur);
+  r._seite = sm ? +sm[1] : null; r._von = sm && sm[2] ? +sm[2] : null;
+  r._uebertrag = RX.uebertrag.test(raw); r._summe = br.length > 0;
+  r._leer = !r.brutto && !r.belegnr && !r.datum && !r.lieferant;
+  return r;
+}
+const nrNorm = s => String(s || '').toUpperCase().replace(/[^A-Z0-9]/g, '').replace(/O/g, '0').replace(/[IL]/g, '1');
+function gruppiere(teile) {
+  // teile[i] = parseBeleg-Ergebnis für Bild i; zusammengehörende Seiten in Gruppen sammeln
+  const gruppen = [];
+  for (let i = 0; i < teile.length; i++) {
+    const t = teile[i], g = gruppen[gruppen.length - 1], v = g && teile[g[g.length - 1]];
+    let dazu = false;
+    if (t.belegnr && nrNorm(t.belegnr).length >= 3) { const alt = gruppen.find(gr => gr.some(k => teile[k].belegnr && nrNorm(teile[k].belegnr) === nrNorm(t.belegnr))); if (alt) { alt.push(i); continue } }
+    if (g) {
+      const gNr = g.map(k => teile[k].belegnr).find(Boolean);
+      const gLief = g.map(k => teile[k].lieferant).find(Boolean);
+      const gleicherLief = !t.lieferant || !gLief || t.lieferant.toLowerCase() === gLief.toLowerCase();
+      if (gNr && t.belegnr && nrNorm(gNr).length >= 3) dazu = nrNorm(gNr) === nrNorm(t.belegnr);
+      else if (t._seite > 1 && (v._seite === t._seite - 1 || (!v._seite && g.length === t._seite - 1)) && gleicherLief) dazu = true;
+      else if (t._seite > 1 && !v._seite && gleicherLief && !v._summe) dazu = true;
+      else if (t._uebertrag && !v._summe && gleicherLief) dazu = true;
+      else if (v._uebertrag && !v._summe && gleicherLief && !(t._seite === 1)) dazu = true;
+      else if (t._leer && v._von && (v._seite || 1) < v._von) dazu = true;
+      if (dazu && v._von && t._von && v._von !== t._von && !(gNr && t.belegnr)) dazu = false;
+    }
+    if (dazu) g.push(i); else gruppen.push([i]);
+  }
+  return gruppen.map(g => {
+    const ts = g.map(k => teile[k]);
+    const mitSumme = [...ts].reverse().find(t => t._summe && t.brutto) || [...ts].reverse().find(t => t.brutto) || ts[ts.length - 1];
+    const erst = f => (ts.find(t => t[f]) || {})[f] || null;
+    const texte = [...new Set(ts.map(t => t.text).filter(Boolean))].join(', ').slice(0, 60);
+    const { _seite, _von, _uebertrag, _summe, _leer, ...b } = { ...mitSumme, datum: erst('datum'), lieferant: erst('lieferant') || '', belegnr: erst('belegnr') || '', kaeufer: erst('kaeufer'), baustelleId: erst('baustelleId'), zahlart: mitSumme.zahlart || erst('zahlart') || '', skonto: mitSumme.skonto || erst('skonto'), text: texte || mitSumme.text, kat: ts.find(t => t.kat && t.kat !== 'sonstiges')?.kat || mitSumme.kat };
+    b.bilder = g; return b;
+  });
+}
+async function ocrBeleg(prompt, images, signal) {
+  const P = promptInfo(prompt), multi = prompt.includes('"bilder"');
+  const teile = [];
+  for (let i = 0; i < images.length; i++) teile.push(parseBeleg(await ocrText(images[i], i, images.length, signal), P));
+  setStatus('');
+  if (multi) {
+    if (teile.every(t => !t.brutto)) throw err('ocr_empty');
+    const belege = gruppiere(teile);
+    toast(`Offline gelesen: ${belege.length} Beleg${belege.length === 1 ? '' : 'e'} aus ${images.length} Bildern – bitte Beträge prüfen`);
+    return { belege, _local: true };
+  }
+  // Ein Aufruf mit mehreren Bildern = Seiten desselben Belegs
+  const alle = teile.length > 1 ? (() => { const ts = teile; const mit = [...ts].reverse().find(t => t.brutto) || ts[0]; return { ...mit, datum: ts.find(t => t.datum)?.datum || null, lieferant: ts.find(t => t.lieferant)?.lieferant || '', belegnr: ts.find(t => t.belegnr)?.belegnr || '' } })() : teile[0];
+  const { _seite, _von, _uebertrag, _summe, _leer, ...r } = alle;
+  if (!r.brutto) throw err('ocr_empty');
+  toast('Offline gelesen – bitte Beträge prüfen');
+  r._local = true; return r;
+}
+
 /* ---------- „sample“: KI oder Ersatz ---------- */
 const sample = {
   async limits() { return { images: { maxCount: 5, mediaTypes: ['image/jpeg', 'image/png', 'image/webp', 'image/heic', 'image/*'] } } },
@@ -230,6 +429,7 @@ const sample = {
         if (!images.length) throw e;
       }
     }
+    if (images.length && prompt.includes('"istBeleg"')) return ocrBeleg(prompt, images, opt.signal);
     if (images.length && prompt.includes('"positionen"')) return ocrMaterial(images, opt.signal);
     throw err('offline'); // Text: die App nimmt dann ihre einfache Erkennung
   }
@@ -434,5 +634,5 @@ document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id
 
 const where = () => backend?.where ? backend.where() : 'Deine Daten liegen nur auf diesem Gerät (in der installierten App).';
 const label = () => backend?.label ? backend.label() : '✓ Auf diesem Gerät gespeichert';
-window.HWoff = { card, parseOcr, bestMatch, where, label, afterRender, setBackend: b => { backend = b } };
+window.HWoff = { card, parseOcr, parseBeleg, gruppiere, bestMatch, where, label, afterRender, setBackend: b => { backend = b } };
 })();
