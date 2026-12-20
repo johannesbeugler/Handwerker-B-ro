@@ -185,6 +185,8 @@ function bestMatch(text) {
   return bs >= 0.6 ? best : null;
 }
 
+const HERST = { legr: 'Legrand', elta: 'Eltako', hage: 'Hager', siem: 'Siemens', abbs: 'ABB', bj: 'Busch-Jaeger', schn: 'Schneider Electric', spel: 'Spelsberg', kais: 'Kaiser', phoe: 'Phoenix Contact', dehn: 'Dehn', obo: 'OBO Bettermann', gira: 'Gira', jung: 'Jung', wago: 'Wago', merten: 'Merten', thpg: 'Theben', theb: 'Theben', dooe: 'Doepke', doep: 'Doepke', mennek: 'Mennekes', menn: 'Mennekes', berk: 'Berker', ledv: 'Ledvance', osra: 'Osram', phil: 'Philips', sieb: 'Siedle', ritt: 'Rittal', stri: 'Striebel & John', fran: 'Fränkische', pfla: 'Pflitsch' };
+const herstellerAus = b => b.replace(/^([A-Za-zÄÖÜ]{2,6})\b\.?/, (m, k) => { const h = HERST[k.toLowerCase()]; return h && (k === k.toUpperCase() || k.length <= 4) ? h : m });
 function parseOcr(text) {
   const lines = text.split(/\n/).map(l => l.replace(/[|_]+/g, ' ').replace(/\s+/g, ' ').trim()).filter(Boolean);
   let lieferant = '', datum = null;
@@ -207,9 +209,10 @@ function parseOcr(text) {
     if (mu) { menge = num(mu[1]); einheit = UNIT[mu[2].toLowerCase()] || mu[2] }
     else { const lead = l.match(/^(?:\d{1,3}\s+)?(\d{1,4})\s*[x×]?\s+[a-zäöü]/i); if (lead) menge = num(lead[1]) }
     // Bezeichnung: Zahlen am Anfang (Pos., Art.-Nr.) und Preise/Mengen am Ende entfernen
-    let bez = l.replace(SNRX, ' ').replace(TYPRX, ' ').replace(/(?<![\d,.])\d{1,5}(?:\.\d{3})*,\d{2}(?![\d,])\s*(?:€|eur)?/gi, ' ');
+    let bez = l.replace(SNRX, ' ').replace(TYPRX, ' $1 ').replace(/(?<![\d,.])\d{1,5}(?:\.\d{3})*,\d{2}(?![\d,])\s*(?:€|eur)?/gi, ' ');
     if (mu) bez = bez.replace(mu[0], ' ');
     bez = bez.replace(/^\s*(?:pos\.?\s*)?\d{1,3}\s+/i, '').replace(/^\s*[\d\-\/]{5,}\s+/, '').replace(/\s[A-Z]?\s?$/, '').replace(/\s+\d{1,4}\s*$/, '').replace(/\s+/g, ' ').trim();
+    bez = herstellerAus(bez.replace(/(^|\s)[\d\-\/.]{5,}(?=\s|$)/g, ' ').replace(/\(\s*\)/g, ' ').replace(/\s+/g, ' ').trim());
     if (!/[a-zäöü]{3}/i.test(bez)) continue;
     const artnr = (l.match(/\b(\d{5,})\b/) || [])[1] || '';
     const hit = bestMatch(bez);
