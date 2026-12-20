@@ -591,6 +591,7 @@ async function belegeErfassen(){
       <label>Brutto €<input data-di="${i}" data-dk="brutto" inputmode="decimal" value="${esc(fmt2(t.brutto))}"></label>
       <label>Baustelle<select data-di="${i}" data-dk="baustelleId">${[['','— keine —'],...bsOpts().slice(1,-1)].map(([v,l])=>`<option value="${esc(v)}" ${v===(d.baustelleId||'')?'selected':''}>${esc(l)}</option>`).join('')}</select></label>
       <label>Bezahlt mit<select data-di="${i}" data-dk="zahlart">${ZAHL.map(([v,l])=>`<option value="${v}" ${v===d.zahlart?'selected':''}>${esc(l)}</option>`).join('')}</select></label>
+      <label class="chk" style="align-self:end"><input type="checkbox" data-di="${i}" data-dk="_privat" ${d.zahlart==='privat'?'checked':''}> Privat gekauft</label>
       <label>Gekauft von<select data-di="${i}" data-dk="kaeufer">${KAEUFER().map(([v,l])=>`<option value="${esc(v)}" ${v===(d.kaeufer||'')?'selected':''}>${esc(l)}</option>`).join('')}</select></label></div>
       ${skFrage(d,`data-di="${i}" data-dk="skAbz"`)}
       <p class="note" style="margin:0">${(d.saetze||[]).map(s=>`${fmt(s.satz)} %: netto ${eur(s.netto)} + MwSt. ${eur(s.mwst)}`).join(' · ')}${d.text?' · '+esc(d.text):''}</p></div>`};
@@ -610,6 +611,8 @@ async function belegeErfassen(){
     dlgForm.onchange=e=>{if(e.target.id==='blf')addFiles(e.target.files)};
     dlgForm.oninput=e=>{const t=e.target,i=t.dataset.di;if(i==null)return;const d=drafts[+i],k=t.dataset.dk;
       if(k==='on'){d.on=t.checked;const b=$('#blOk');const n=drafts.filter(x=>x.on).length;if(b)b.textContent=n+' Beleg'+(n===1?'':'e')+' speichern';return}
+      if(k==='_privat'){d.zahlart=t.checked?'privat':'';const z=dlgForm.querySelector(`[data-di="${i}"][data-dk="zahlart"]`);if(z)z.value=d.zahlart;return}
+      if(k==='zahlart'){d.zahlart=t.value;const c=dlgForm.querySelector(`[data-di="${i}"][data-dk="_privat"]`);if(c)c.checked=t.value==='privat';return}
       if(k==='skAbz'){skAnwenden(d,t.value==='ja');const sc=dlgForm.querySelector('div[style*="overflow:auto"]')?.scrollTop;draw();const nb=dlgForm.querySelector('div[style*="overflow:auto"]');if(nb&&sc)nb.scrollTop=sc;return}
       if(k==='brutto'){const br=num(t.value),cur=bt(d);if(d.skonto){d.skonto=null}if(d.saetze.length===1||!cur.brutto){const s=d.saetze[0]||{satz:19};const n=r2(br/(1+num(s.satz)/100));d.saetze=[{satz:s.satz,netto:n,mwst:r2(br-n)}]}else{const f=br/cur.brutto;d.saetze=d.saetze.map(s=>({satz:s.satz,netto:r2(s.netto*f),mwst:r2(s.mwst*f)}))}return}
       d[k]=t.value;if(k==='kaeufer')setLastKaeufer(t.value)};
@@ -645,6 +648,7 @@ function edBeleg(b){
   const sumTxt=b=>{const t=bt(b);return `Netto <b>${eur(t.netto)}</b> · MwSt. <b>${eur(t.mwst)}</b> · Brutto <b>${eur(t.brutto)}</b>`};
   openEd({col:'belege',cur:b,isNew,title:isNew?'Neuer Beleg':(b.lieferant||'Beleg'),draw(){redraw()},
     html(b){return `<div class="blk"><div class="f2">${inp('datum','Belegdatum',b.datum,'type="date"')}${inp('lieferant','Lieferant / Aussteller',b.lieferant)}${inp('belegnr','Beleg-/Rechnungs-Nr.',b.belegnr)}${inp('text','Was wurde gekauft?',b.text)}${sel('kat','Kategorie',b.kat,KATS)}${sel('zahlart','Bezahlt mit',b.zahlart||'',ZAHL)}${sel('kaeufer','Gekauft von',b.kaeufer||'',KAEUFER())}${sel('baustelleId','Baustelle (optional)',b.baustelleId||'',[['','— keine —'],...bsOpts().slice(1)])}</div>
+      <label class="chk"><input type="checkbox" data-k="_privat" ${b.zahlart==='privat'?'checked':''}> Privat gekauft (aus eigener Tasche bezahlt)</label>${b.zahlart==='privat'?`<label class="chk"><input type="checkbox" data-k="_erst" ${b.erstattetAm?'checked':''}> Von der Firma erstattet${b.erstattetAm?' am '+dDE(b.erstattetAm):''}</label>`:''}
       ${b.kat==='bewirtung'?'<p class="note">Bewirtung: Steuerlich sind 70 % abziehbar, die Vorsteuer voll. Auf dem Beleg Anlass und Teilnehmer notieren.</p>':''}${b.kat==='anlage'?'<p class="note">Über 800 € netto wird in der Regel über mehrere Jahre abgeschrieben – das macht dein Steuerberater.</p>':''}
       <h3 style="margin-top:12px">Beträge</h3>${skFrage(b,'data-k="skAbz"')}
       ${b.saetze.map((s,i)=>`<div class="f4" style="align-items:end">${`<label>MwSt.-Satz<select data-arr="saetze" data-i="${i}" data-k="satz" data-n>${[[19,'19 %'],[7,'7 %'],[0,'0 % / ohne']].map(([v,l])=>`<option value="${v}" ${num(s.satz)===v?'selected':''}>${l}</option>`).join('')}</select></label>`}<label>Netto €<input data-arr="saetze" data-i="${i}" data-k="netto" data-n inputmode="decimal" value="${esc(fmt2(s.netto))}"></label><label>MwSt. €<input data-arr="saetze" data-i="${i}" data-k="mwst" data-n inputmode="decimal" value="${esc(fmt2(s.mwst))}"></label><label>Brutto €<input data-arr="saetze" data-i="${i}" data-k="_brutto" inputmode="decimal" value="${esc(fmt2(r2(num(s.netto)+num(s.mwst))))}"></label></div>${b.saetze.length>1?`<div class="bar"><button class="sm ghost" data-act="rmSatz" data-i="${i}">Zeile entfernen</button></div>`:''}`).join('')}
@@ -661,6 +665,9 @@ function edBeleg(b){
         if(k==='_brutto'){const br=num(t.value);o.netto=r2(br/(1+num(o.satz)/100));o.mwst=r2(br-o.netto);delete o._brutto;const n=$(`[data-arr="saetze"][data-i="${t.dataset.i}"][data-k="netto"]`),m=$(`[data-arr="saetze"][data-i="${t.dataset.i}"][data-k="mwst"]`);if(n)n.value=fmt2(o.netto);if(m)m.value=fmt2(o.mwst)}
         else{const bb=$(`[data-arr="saetze"][data-i="${t.dataset.i}"][data-k="_brutto"]`);if(bb)bb.value=fmt2(r2(num(o.netto)+num(o.mwst)))}
         const s=$('#bSum');if(s)s.innerHTML=sumTxt(E.cur);return}
+      if(k==='_privat'){delete o._privat;o.zahlart=t.checked?'privat':'';if(!t.checked)delete o.erstattetAm;redraw();return}
+      if(k==='_erst'){delete o._erst;if(t.checked)o.erstattetAm=today();else delete o.erstattetAm;redraw();return}
+      if(k==='zahlart'){if(o.zahlart!=='privat')delete o.erstattetAm;redraw();return}
       if(k==='skAbz'){delete E.cur.skAbz;skAnwenden(E.cur,t.value==='ja');redraw();return}
       if(k==='kat'){redraw();return}
       if(k==='baustelleId'&&t.value==='__neu'){handleNeu(t,k,o);return}
@@ -684,14 +691,24 @@ function zr(){const y=q.jahr||String(new Date().getFullYear()),p=q.zr||'';let a=
 const zufluss=d=>d.bezahltAm||d.datum;
 function rechnungsUSt(d){const c=calc(d);return {netto:c.netto,ust:c.mwst,brutto:c.brutto,rc:!!(d.rc13b)}}
 
+function vKaeuferListe(Z,qq){
+  const bl=sortBy(all('belege').filter(b=>Z.in(b.datum)&&match(qq,b.lieferant,b.text,b.kaeufer,katName(b.kat))),b=>b.datum||'');
+  if(!bl.length)return `<div class="bar" style="margin-bottom:10px"><input class="search" id="q_buch" placeholder="Suchen …" value="${esc(qq)}"></div><div class="empty">Keine Belege in diesem Zeitraum.</div>`;
+  const g={};for(const b of bl){const k=b.kaeufer||'Nicht angegeben';(g[k]=g[k]||[]).push(b)}
+  const reih=[...KAEUFER().slice(1).map(x=>x[0]),'Nicht angegeben'].filter(k=>g[k]);
+  return `<div class="bar" style="margin-bottom:10px"><input class="search" id="q_buch" placeholder="Suchen …" value="${esc(qq)}"><span class="note">${esc(Z.l)} · „Privat“ = aus eigener Tasche bezahlt. Haken bei „Erstattet“, sobald das Geld zurückgezahlt ist.</span></div>
+  <div class="grid">${reih.map(k=>{const l=g[k],s=l.reduce((a,b)=>a+bt(b).brutto,0),pr=l.filter(b=>b.zahlart==='privat'),po=pr.filter(b=>!b.erstattetAm).reduce((a,b)=>a+bt(b).brutto,0);return `<div class="card kpi ${po>0?'warn':''}"><b>${eur(s)}</b><span>${esc(k)}: ${l.length} Beleg${l.length===1?'':'e'}${pr.length?` · privat bezahlt, noch offen: <b>${eur(po)}</b>`:''}</span></div>`}).join('')}</div>
+  ${reih.map(k=>{const l=g[k];return `<div class="blk"><h3>${esc(k)}</h3><div class="scroll"><table class="stack"><thead><tr><th>Datum</th><th>Lieferant / Was</th><th>Kategorie</th><th class="n">Brutto</th><th>Privat</th><th>Erstattet</th></tr></thead><tbody>${l.map(b=>`<tr><td data-open="belege" data-id="${esc(b.id)}">${dDE(b.datum)}</td><td data-open="belege" data-id="${esc(b.id)}"><b>${esc(b.lieferant||'—')}</b>${b.text?`<br><span class="note">${esc(b.text)}</span>`:''}</td><td>${esc(katName(b.kat))}</td><td class="n"><b>${eur(bt(b).brutto)}</b></td><td>${b.zahlart==='privat'?'✓ privat':''}</td><td>${b.zahlart==='privat'?`<label class="chk" style="min-height:28px"><input type="checkbox" data-erst="${esc(b.id)}" ${b.erstattetAm?'checked':''}> ${b.erstattetAm?dDE(b.erstattetAm):''}</label>`:''}</td></tr>`).join('')}</tbody></table></div></div>`}).join('')}`;
+}
 function vBuch(){
   const s=sub.buchhaltung||'belege',Z=zr(),f=F(),qq=q.buch||'';
   const jahre=[...new Set([String(new Date().getFullYear()),...all('belege').map(b=>(b.datum||'').slice(0,4)),...all('dokumente').filter(d=>d.typ==='rechnung').map(d=>(d.datum||'').slice(0,4))].filter(x=>/^\d{4}$/.test(x)))].sort().reverse();
   const head=`<div class="head"><h1>Buchhaltung</h1><div class="bar"><select id="q_jahr" aria-label="Jahr">${jahre.map(j=>`<option ${j===Z.y?'selected':''}>${j}</option>`).join('')}</select><select id="q_zr" aria-label="Zeitraum">${[['','Ganzes Jahr'],['Q1','1. Quartal'],['Q2','2. Quartal'],['Q3','3. Quartal'],['Q4','4. Quartal'],...MON.map((m,i)=>[pad(i+1),m])].map(([v,l])=>`<option value="${v}" ${v===Z.p?'selected':''}>${l}</option>`).join('')}</select><button class="p" data-go="belegFoto">📷 Belege erfassen</button></div></div>
-  <div class="sub"><button class="${s==='belege'?'on':''}" data-sub="belege">Belege</button><button class="${s==='journal'?'on':''}" data-sub="journal">Buchungen</button><button class="${s==='euer'?'on':''}" data-sub="euer">Einnahmen & Ausgaben</button>${f.klein?'':`<button class="${s==='ust'?'on':''}" data-sub="ust">Umsatzsteuer</button>`}<span style="flex:1"></span><button data-go="newJournal">+ Buchung</button><button data-go="newBeleg">+ Beleg ohne Foto</button><button data-go="exportArchiv">⬇ Rechnungsarchiv (ZIP)</button><button data-go="exportCsv">⬇ Liste (Excel/CSV)</button><button data-go="exportMappe">⬇ Belegmappe (PDF)</button></div>`;
+  <div class="sub"><button class="${s==='belege'?'on':''}" data-sub="belege">Belege</button><button class="${s==='journal'?'on':''}" data-sub="journal">Buchungen</button><button class="${s==='kaeufer'?'on':''}" data-sub="kaeufer">Wer hat gekauft</button><button class="${s==='euer'?'on':''}" data-sub="euer">Einnahmen & Ausgaben</button>${f.klein?'':`<button class="${s==='ust'?'on':''}" data-sub="ust">Umsatzsteuer</button>`}<span style="flex:1"></span><button data-go="newJournal">+ Buchung</button><button data-go="newBeleg">+ Beleg ohne Foto</button><button data-go="exportArchiv">⬇ Rechnungsarchiv (ZIP)</button><button data-go="exportCsv">⬇ Liste (Excel/CSV)</button><button data-go="exportMappe">⬇ Belegmappe (PDF)</button></div>`;
   let body='';
   const bl=sortBy(all('belege').filter(b=>Z.in(b.datum)),b=>b.datum||'',true);
   if(s==='journal'){body=vJournal(Z,qq)}
+  else if(s==='kaeufer'){body=vKaeuferListe(Z,qq)}
   else if(s==='belege'){
     const kf=q.kf||'';const l=bl.filter(b=>(!kf||(kf==='-'?!b.kaeufer:b.kaeufer===kf))&&match(qq,b.lieferant,b.text,b.belegnr,b.kaeufer,katName(b.kat),nameB(b.baustelleId)));
     const proK={};for(const b of bl){const k=b.kaeufer||'nicht angegeben';proK[k]=r2((proK[k]||0)+bt(b).brutto)}const t=l.reduce((a,b)=>{const x=bt(b);a.n+=x.netto;a.m+=x.mwst;a.b+=x.brutto;return a},{n:0,m:0,b:0});
@@ -699,7 +716,7 @@ function vBuch(){
     body=`<div class="bar" style="margin-bottom:10px"><input class="search" id="q_buch" placeholder="Belege durchsuchen …" value="${esc(qq)}"><select id="q_kf" aria-label="Gekauft von"><option value="">Alle Käufer</option>${KAEUFER().slice(1).map(([v])=>`<option value="${esc(v)}" ${v===kf?'selected':''}>${esc(v)}</option>`).join('')}<option value="-" ${kf==='-'?'selected':''}>Nicht angegeben</option></select><span class="note">${esc(Z.l)}: ${l.length} Beleg${l.length===1?'':'e'} · netto ${eur(t.n)} · Vorsteuer ${eur(t.m)} · brutto <b>${eur(t.b)}</b></span></div>
     ${bl.length?`<p class="note" style="margin-top:0">Pro Käufer (${esc(Z.l)}, brutto): ${Object.entries(proK).map(([k,v])=>`${esc(k)} <b>${eur(v)}</b>`).join(' · ')}</p>`:''}
     ${ohne?`<p class="note" style="color:var(--acc)">${ohne} Beleg(e) ohne Datum – sie erscheinen in keinem Zeitraum.</p>`:''}
-    ${l.length?`<div class="scroll"><table class="stack"><thead><tr><th>Datum</th><th>Lieferant</th><th>Gekauft von</th><th>Kategorie</th><th class="n">Netto</th><th class="n">MwSt.</th><th class="n">Brutto</th><th>Baustelle</th><th></th></tr></thead><tbody>${l.map(b=>{const x=bt(b);return `<tr data-open="belege" data-id="${esc(b.id)}"><td>${dDE(b.datum)}</td><td><b>${esc(b.lieferant||'—')}</b>${b.skonto&&b.skonto.abgezogen==null?' <span class="tag" style="color:var(--acc)">Skonto?</span>':''}${b.text?`<br><span class="note">${esc(b.text)}</span>`:''}</td><td>${esc(b.kaeufer||'—')}</td><td>${esc(katName(b.kat))}</td><td class="n">${eur(x.netto)}</td><td class="n">${eur(x.mwst)}</td><td class="n"><b>${eur(x.brutto)}</b></td><td>${esc(nameB(b.baustelleId))}</td><td>${b.bild?'📎':''}</td></tr>`}).join('')}</tbody></table></div>`:`<div class="empty">Noch keine Belege in diesem Zeitraum. Tippe auf „📷 Belege erfassen“ und fotografiere Kassenbons, Tankbelege oder Rechnungen – Claude liest sie aus und sortiert sie ein.</div>`}`;
+    ${l.length?`<div class="scroll"><table class="stack"><thead><tr><th>Datum</th><th>Lieferant</th><th>Gekauft von</th><th>Kategorie</th><th class="n">Netto</th><th class="n">MwSt.</th><th class="n">Brutto</th><th>Baustelle</th><th></th></tr></thead><tbody>${l.map(b=>{const x=bt(b);return `<tr data-open="belege" data-id="${esc(b.id)}"><td>${dDE(b.datum)}</td><td><b>${esc(b.lieferant||'—')}</b>${b.skonto&&b.skonto.abgezogen==null?' <span class="tag" style="color:var(--acc)">Skonto?</span>':''}${b.text?`<br><span class="note">${esc(b.text)}</span>`:''}</td><td>${esc(b.kaeufer||'—')}${b.zahlart==='privat'?` <span class="tag ${b.erstattetAm?'ok':'acc'}">privat${b.erstattetAm?' · erstattet':''}</span>`:''}</td><td>${esc(katName(b.kat))}</td><td class="n">${eur(x.netto)}</td><td class="n">${eur(x.mwst)}</td><td class="n"><b>${eur(x.brutto)}</b></td><td>${esc(nameB(b.baustelleId))}</td><td>${b.bild?'📎':''}</td></tr>`}).join('')}</tbody></table></div>`:`<div class="empty">Noch keine Belege in diesem Zeitraum. Tippe auf „📷 Belege erfassen“ und fotografiere Kassenbons, Tankbelege oder Rechnungen – Claude liest sie aus und sortiert sie ein.</div>`}`;
   }else if(s==='euer'){
     const re=all('dokumente').filter(d=>d.typ==='rechnung'&&d.status==='bezahlt'&&Z.in(zufluss(d)));
     const ein=re.reduce((a,d)=>{const c=calc(d);a.n+=c.netto;a.m+=c.mwst;a.b+=c.brutto;return a},{n:0,m:0,b:0});
@@ -737,9 +754,9 @@ function vBuch(){
 /* Export */
 function exportCsv(){
   const Z=zr(),c=v=>{const s=String(v??'');return /[;"\n]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s},n=v=>fmt2(v);
-  const rows=[['Art','Datum','Beleg-Nr.','Lieferant / Kunde','Beschreibung','Kategorie','MwSt.-Satz','Netto','MwSt.','Brutto','Bezahlt mit','Baustelle','Bild','Gekauft von']];
+  const rows=[['Art','Datum','Beleg-Nr.','Lieferant / Kunde','Beschreibung','Kategorie','MwSt.-Satz','Netto','MwSt.','Brutto','Bezahlt mit','Baustelle','Bild','Gekauft von','Erstattet am']];
   for(const d of sortBy(all('dokumente').filter(d=>d.typ==='rechnung'&&d.status==='bezahlt'&&Z.in(zufluss(d))),zufluss)){const x=calc(d);rows.push(['Einnahme',dDE(zufluss(d)),d.nr,nameK(d.kundeId),d.betreff||'','Erlöse'+(d.rc13b?' § 13b':''),d.rc13b?'0':fmt(x.satz),n(x.netto),n(x.mwst),n(x.brutto),'','',''])}
-  for(const b of sortBy(all('belege').filter(b=>Z.in(b.datum)),b=>b.datum||''))for(const s of b.saetze||[])rows.push(['Ausgabe',dDE(b.datum),b.belegnr,b.lieferant,b.text,katName(b.kat),fmt(s.satz),n(s.netto),n(s.mwst),n(r2(num(s.netto)+num(s.mwst))),zahlName(b.zahlart),nameB(b.baustelleId),b.bild?'ja':'',b.kaeufer||'']);
+  for(const b of sortBy(all('belege').filter(b=>Z.in(b.datum)),b=>b.datum||''))for(const s of b.saetze||[])rows.push(['Ausgabe',dDE(b.datum),b.belegnr,b.lieferant,b.text,katName(b.kat),fmt(s.satz),n(s.netto),n(s.mwst),n(r2(num(s.netto)+num(s.mwst))),zahlName(b.zahlart),nameB(b.baustelleId),b.bild?'ja':'',b.kaeufer||'',dDE(b.erstattetAm||'')]);
   for(const j of sortBy(all('journal').filter(j=>Z.in(j.datum)),j=>j.datum||''))rows.push([j.art==='ein'?'Einnahme (Buchung)':j.art==='um'?'Umbuchung':'Ausgabe (Buchung)',dDE(j.datum),'',j.art==='um'?kontoName(j.konto)+' → '+kontoName(j.nach):kontoName(j.konto),j.text,j.art==='um'?'Umbuchung':jkName(j.art,j.kat),fmt(num(j.satz)),n(j.netto),n(j.mwst),n(j.brutto),'','','']);
   saveFile('Buchhaltung_'+Z.l.replace(/\W+/g,'_')+'.csv',new Blob(['﻿'+rows.map(r=>r.map(c).join(';')).join('\r\n')],{type:'text/csv'}));
 }
@@ -1107,6 +1124,7 @@ main.addEventListener('input',e=>{
   }
 });
 main.addEventListener('change',async e=>{
+  if(e.target.dataset.erst){const b=S.belege[e.target.dataset.erst];if(b){const n={...b};if(e.target.checked)n.erstattetAm=today();else delete n.erstattetAm;await put('belege',n);render()}return}
   if(e.target.id==='logoFile'&&e.target.files[0]){try{const l=await logoLaden(e.target.files[0]);const f=F();Object.assign(f,l);S.settings.firma=f;await put('settings',f);toast('Logo gespeichert');render()}catch(x){toast('Bild konnte nicht gelesen werden')}return}
   if(e.target.id==='restore'&&e.target.files[0]){
     try{const d=JSON.parse(await e.target.files[0].text());let n=0;
