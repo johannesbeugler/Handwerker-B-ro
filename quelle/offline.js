@@ -149,7 +149,9 @@ async function prepImage(file) {
   const url = URL.createObjectURL(file);
   try {
     const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = url });
-    const k = Math.min(1, 2400 / Math.max(img.naturalWidth, img.naturalHeight));
+    // Schrift muss groß genug sein: auf ca. 2500 px Breite bringen (auch hochskalieren, z. B. Bildschirmfotos), max. ~16 MP
+    const W = img.naturalWidth, H = img.naturalHeight;
+    let k = 2500 / Math.min(W, H) > 2500 / W ? 2500 / W : 2500 / W; k = Math.min(k, 3, Math.sqrt(16e6 / (W * H)));
     const c = document.createElement('canvas'); c.width = Math.round(img.naturalWidth * k); c.height = Math.round(img.naturalHeight * k);
     const x = c.getContext('2d'); x.filter = 'grayscale(1) contrast(1.4)'; x.drawImage(img, 0, 0, c.width, c.height);
     return c;
@@ -197,7 +199,11 @@ function parseOcr(text) {
   const out = [];
   const SNRX = /(?:s\/n|\bsn\b|ser(?:ien)?[.\s-]*(?:nr|nummer)|seriennummer|fabrik[.\s-]*(?:nr|nummer))\.?\s*[:.#]?\s*([A-Z0-9][A-Z0-9\-\/.]{3,30})/i;
   const TYPRX = /\b(?:typ|type|modell)\b\.?\s*[:.]?\s*([A-Z0-9][A-Z0-9\-\/.+,]{1,30}[A-Z0-9])/i;
-  for (const l of lines) {
+  // Nur den Positionsteil lesen: ab der Tabellenkopfzeile bis zur Summenzeile
+  let von = lines.findIndex(l => /(bezeichnung|artikel|beschreibung|text).{0,40}(menge|anzahl|stk)|(menge|anzahl).{0,40}(bezeichnung|artikel)/i.test(l));
+  let bis = lines.findIndex((l, i) => i > von && /^(gesamtwert|gesamtbetrag|warenwert|nettobetrag|netto-?summe|summe|zwischensumme|endbetrag|rechnungsbetrag|gesamt\b)|gesamtwert|endbetrag/i.test(l));
+  const teil = lines.slice(von >= 0 ? von + 1 : 0, bis > 0 ? bis : lines.length);
+  for (const l of teil) {
     const snm = l.match(SNRX), tym = l.match(TYPRX), last = out[out.length - 1];
     const rest = l.replace(SNRX, ' ').replace(TYPRX, ' ').replace(/[^a-zäöü]/gi, '');
     if ((snm || tym) && last && rest.length < 4) { if (snm && !last.seriennr) last.seriennr = snm[1]; if (tym && !last.typ) last.typ = tym[1]; continue }
@@ -207,16 +213,20 @@ function parseOcr(text) {
     let menge = null, einheit = '';
     const mu = [...l.matchAll(new RegExp(/(?:^|\s)(\d{1,5}(?:,\d{1,3})?)\s*(stk|stck|st|stück|stueck|mtr|meter|lfm|m|rolle|rol|ring|pkt|pak|pack|ve|kg|ltr|l|set|kart|btl|ds|paar|pa)\b\.?/.source, 'gi'))].pop() || null;
     if (mu) { menge = num(mu[1]); einheit = UNIT[mu[2].toLowerCase()] || mu[2] }
+    let mpe = null;
+    if (!mu) { mpe = l.match(/\s(\d{1,4})[\s.](1|10|100)\s+(?=-?\d{1,5}(?:\.\d{3})*,\d{2})/); if (mpe) menge = num(mpe[1]) }
+    if (mu || mpe) { }
     else { const lead = l.match(/^(?:\d{1,3}\s+)?(\d{1,4})\s*[x×]?\s+[a-zäöü]/i); if (lead) menge = num(lead[1]) }
     // Bezeichnung: Zahlen am Anfang (Pos., Art.-Nr.) und Preise/Mengen am Ende entfernen
     let bez = l.replace(SNRX, ' ').replace(TYPRX, ' $1 ').replace(/(?<![\d,.])\d{1,5}(?:\.\d{3})*,\d{2}(?![\d,])\s*(?:€|eur)?/gi, ' ');
     if (mu) bez = bez.replace(mu[0], ' ');
+    if (mpe) bez = bez.replace(mpe[0], ' ');
     bez = bez.replace(/^\s*(?:pos\.?\s*)?\d{1,3}\s+/i, '').replace(/^\s*[\d\-\/]{5,}\s+/, '').replace(/\s[A-Z]?\s?$/, '').replace(/\s+\d{1,4}\s*$/, '').replace(/\s+/g, ' ').trim();
-    bez = herstellerAus(bez.replace(/(^|\s)[\d\-\/.]{5,}(?=\s|$)/g, ' ').replace(/\(\s*\)/g, ' ').replace(/\s+/g, ' ').trim());
+    bez = herstellerAus(bez.replace(/(^|\s)\d{5,}(?=\s|$)/g, ' ').replace(/(^|\s)[A-Z]{1,4}[0O]?\d{5,}(?=\s|$)/g, ' ').replace(/\(\s*\)/g, ' ').replace(/\s+/g, ' ').trim());
     if (!/[a-zäöü]{3}/i.test(bez)) continue;
     const artnr = (l.match(/\b(\d{5,})\b/) || [])[1] || '';
     const hit = bestMatch(bez);
-    if (!hit && !prices.length && menge == null) { const last = out[out.length - 1]; if (last && last._raw && (last.bez + ' ' + bez).length <= 160) last.bez += ' ' + bez; continue } // nur Text ohne Menge/Preis → vermutlich Adresse o. Ä.
+    if (!prices.length && !mu && !mpe && (!hit || !/^\d/.test(l) || menge == null)) { const last = out[out.length - 1]; if (last && last._raw && (last.bez + ' ' + bez).length <= 160) last.bez += ' ' + bez; continue } // nur Text ohne Menge/Preis → vermutlich Adresse o. Ä.
     if (menge == null) menge = 1;
     let ek = null;
     if (prices.length >= 2) {
@@ -226,9 +236,10 @@ function parseOcr(text) {
       else ek = p2 / menge; // Einzelpreis passt nicht zur Summe → Summe ÷ Menge
     } else if (prices.length === 1 && menge === 1) ek = prices[0];
     if (ek != null && brutto) ek = ek / 1.19;
+    if (prices.length && prices.every(p => p === 0)) { out.push({ _raw: true, _weg: true, bez: '' }); continue } // Gratisposition (0,00 €) weglassen
     out.push({ artnr, typ: tym ? tym[1] : '', seriennr: snm ? snm[1] : '', bez, _raw: true, menge, einheit: einheit || hit?.e || 'Stk', ek: ek == null ? null : Math.round(ek * 1000) / 1000, artikelId: hit?.lager ? hit.id : null });
   }
-  for (const o of out) delete o._raw;
+  for (let i = out.length - 1; i >= 0; i--) { if (out[i]._weg) out.splice(i, 1); else delete out[i]._raw }
   return { lieferant, datum, positionen: out };
 }
 
@@ -669,5 +680,5 @@ document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id
 
 const where = () => backend?.where ? backend.where() : 'Deine Daten liegen nur auf diesem Gerät (in der installierten App).';
 const label = () => backend?.label ? backend.label() : '✓ Auf diesem Gerät gespeichert';
-window.HWoff = { card, parseOcr, parseBeleg, gruppiere, bestMatch, where, label, afterRender, setBackend: b => { backend = b } };
+window.HWoff = { card, parseOcr, parseBeleg, gruppiere, ocrText, bestMatch, where, label, afterRender, setBackend: b => { backend = b } };
 })();
