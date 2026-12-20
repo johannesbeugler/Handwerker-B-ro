@@ -536,6 +536,13 @@ function canvasJpeg(src,maxChars=230000){
   }
   return d;
 }
+const seitenId=(id,i)=>i?id+'_s'+(i+1):id;
+async function belegBilder(b){const n=Math.max(1,num(b.seiten)||1),o=[];for(let i=0;i<n;i++){const d=await bildGet(seitenId(b.id,i));if(d)o.push(d)}return o}
+async function belegBilderDel(b,ab=0){const n=Math.max(1,num(b.seiten)||1);for(let i=ab;i<n;i++)await bildDel(seitenId(b.id,i))}
+const MEHR_PROMPT=n=>`
+
+WICHTIG: Du bekommst ${n} Bilder (Bild 0 bis ${n-1}, in dieser Reihenfolge). Mehrere Bilder können Seiten DESSELBEN Belegs sein – z. B. gleicher Aussteller und gleiche Rechnungsnummer, „Seite 2 von 3“, „Übertrag“, Positionen laufen weiter, Summe steht erst auf der letzten Seite. Solche Seiten fasst du zu EINEM Beleg zusammen und nimmst die Beträge von der Summenseite (nicht doppelt zählen). Verschiedene Belege bleiben getrennt.
+Antworte dann nur mit JSON: {"belege":[ { …alle Felder wie oben…, "bilder":[0,1] } ]} – bilder = Nummern der Bilder, die zu diesem Beleg gehören. Jedes Bild genau einmal verwenden.`;
 const dataBlob=d=>{const [h,b]=d.split(',');const bin=atob(b);const u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);return new Blob([u],{type:h.slice(5).split(';')[0]})};
 
 function belegPrompt(){
@@ -583,7 +590,7 @@ async function belegeErfassen(){
   let files=[],drafts=[],step=1,busy=false,ctl=null;
   return new Promise(res=>{
     const thumbs=()=>files.map((f,i)=>`<span style="position:relative;display:inline-block">${f.type==='application/pdf'||/\.pdf$/i.test(f.name||'')?`<span style="display:inline-flex;align-items:center;justify-content:center;height:84px;width:64px;border-radius:6px;border:1px solid var(--line);font-size:12px">PDF</span>`:`<img src="${URL.createObjectURL(f)}" alt="Beleg ${i+1}" style="height:84px;border-radius:6px;border:1px solid var(--line)">`}<button type="button" class="x" data-rm="${i}" aria-label="Entfernen" style="position:absolute;top:-6px;right:-6px;background:var(--card);min-width:28px;min-height:28px;border-radius:99px">✕</button></span>`).join(' ');
-    const card=(d,i)=>{const t=bt(d);return `<div class="pos"><div style="display:flex;gap:10px;align-items:flex-start"><img src="${d._bild}" alt="" style="width:64px;max-height:90px;object-fit:cover;border-radius:6px;border:1px solid var(--line)"><div style="flex:1;min-width:0">
+    const card=(d,i)=>{const t=bt(d);return `<div class="pos"><div style="display:flex;gap:10px;align-items:flex-start"><span style="position:relative"><img src="${d._bild}" alt="" style="width:64px;max-height:90px;object-fit:cover;border-radius:6px;border:1px solid var(--line)">${(d._bilder||[]).length>1?`<span class="tag" style="position:absolute;bottom:2px;left:2px">${d._bilder.length} Seiten</span>`:''}</span><div style="flex:1;min-width:0">
       <label class="chk" style="min-height:32px"><input type="checkbox" data-di="${i}" data-dk="on" ${d.on?'checked':''}> <b>${esc(d.lieferant||'Beleg '+(i+1))}</b> · ${eur(t.brutto)}</label>
       ${d.keinBeleg?'<p class="note" style="margin:0;color:var(--acc)">Sieht nicht wie ein Beleg aus – bitte prüfen.</p>':''}${d._fehler?`<p class="note" style="margin:0;color:var(--acc)">${esc(d._fehler)}</p>`:''}</div></div>
       <div class="f2"><label>Datum<input type="date" data-di="${i}" data-dk="datum" value="${esc(d.datum)}"></label><label>Lieferant<input data-di="${i}" data-dk="lieferant" value="${esc(d.lieferant)}"></label>
@@ -620,17 +627,30 @@ async function belegeErfassen(){
       const rm=e.target.closest('[data-rm]');if(rm){files.splice(+rm.dataset.rm,1);draw();return}
       if(e.target.id==='blBack'){step=1;draw();return}
       if(e.target.id==='blOk'){const out=drafts.filter(d=>d.on);const offen=out.filter(d=>d.skonto&&d.skonto.abgezogen==null);if(offen.length){toast('Bitte angeben, ob Skonto abgezogen wurde: '+offen.map(d=>d.lieferant||'Beleg').join(', '));return}cleanup();dlg.onclose=null;dlg.close();
-        let n=0,lokal=0;for(const d of out){const {_bild,_fehler,on,keinBeleg,...b}=d;b.bild=true;b.quelle='foto';if(!(await bildPut(b.id,_bild)))lokal++;await put('belege',b);n++}
+        let n=0,lokal=0;for(const d of out){const {_bild,_bilder,_seitenInfo,_fehler,on,keinBeleg,...b}=d;const bs=_bilder&&_bilder.length?_bilder:[_bild];b.bild=true;b.quelle='foto';if(bs.length>1)b.seiten=bs.length;for(let i=0;i<bs.length;i++)if(!(await bildPut(seitenId(b.id,i),bs[i])))lokal++;await put('belege',b);n++}
         toast(n+' Beleg'+(n===1?'':'e')+' gespeichert'+(lokal&&cloud?' (Bilder teils nur lokal)':''));res(n);return}
       if(e.target.id==='blGo'&&!busy){
         busy=true;const b=$('#blGo'),s=$('#blS');b.disabled=true;ctl=new AbortController();drafts=[];
         try{
-          for(let i=0;i<files.length;i++){
-            s.textContent=`Beleg ${i+1} von ${files.length} wird ${kannLesen?'gelesen':'vorbereitet'} …`;
-            const d=neuerBeleg();d.on=true;
-            try{const {canvas}=await fileCanvas(files[i]);d._bild=canvasJpeg(canvas)}catch(err){s.textContent='Datei '+(i+1)+' konnte nicht geöffnet werden.';continue}
-            if(kannLesen){try{const r=await sample.json(belegPrompt(),{images:[dataBlob(d._bild)],signal:ctl.signal});belegAusAntwort(r,d)}catch(err){if(err?.code==='cancelled')throw err;d._fehler=err?.code==='not_granted'?'Claude wurde für diese App nicht erlaubt – bitte Beträge selbst eintragen.':err?.code==='rate_limited'?'Gerade zu viele Anfragen – bitte Beträge prüfen oder später „Neu auslesen“.':'Konnte nicht ausgelesen werden – bitte Beträge selbst eintragen.'}}
-            drafts.push(d);
+          const bilder=[];
+          for(let i=0;i<files.length;i++){s.textContent=`Datei ${i+1} von ${files.length} wird vorbereitet …`;
+            try{const {canvas}=await fileCanvas(files[i]);bilder.push(canvasJpeg(canvas))}catch(err){s.textContent='Datei '+(i+1)+' konnte nicht geöffnet werden.'}}
+          const fehlerTxt=err=>err?.code==='not_granted'?'Claude wurde für diese App nicht erlaubt – bitte Beträge selbst eintragen.':err?.code==='rate_limited'?'Gerade zu viele Anfragen – bitte Beträge prüfen oder später „Neu auslesen“.':'Konnte nicht ausgelesen werden – bitte Beträge selbst eintragen.';
+          const einzeln=async idx=>{const d=neuerBeleg();d.on=true;d._bilder=idx.map(i=>bilder[i]);d._bild=d._bilder[0];
+            if(kannLesen){try{const r=await sample.json(belegPrompt()+(idx.length>1?'\nDie Bilder sind Seiten desselben Belegs.':''),{images:d._bilder.map(dataBlob),signal:ctl.signal});belegAusAntwort(r,d)}catch(err){if(err?.code==='cancelled')throw err;d._fehler=fehlerTxt(err)}}
+            drafts.push(d)};
+          const maxN=Math.max(1,lim?.images?.maxCount||5);
+          if(!kannLesen||bilder.length===1){for(let i=0;i<bilder.length;i++)await einzeln([i])}
+          else for(let st=0;st<bilder.length;st+=maxN){const idx=[...Array(Math.min(maxN,bilder.length-st)).keys()].map(k=>k+st);
+            if(idx.length===1){s.textContent='Beleg wird gelesen …';await einzeln(idx);continue}
+            s.textContent=`Claude liest ${idx.length} Bilder und erkennt, welche zusammengehören …`;
+            let r=null;try{r=await sample.json(belegPrompt()+MEHR_PROMPT(idx.length),{images:idx.map(i=>dataBlob(bilder[i])),signal:ctl.signal})}catch(err){if(err?.code==='cancelled')throw err}
+            const list=Array.isArray(r?.belege)?r.belege:Array.isArray(r)?r:null;
+            if(!list||!list.length){for(const i of idx)await einzeln([i]);continue}
+            const used=new Set();
+            for(const x of list){const bi=[...new Set((Array.isArray(x?.bilder)?x.bilder:[]).map(Number).filter(k=>Number.isInteger(k)&&k>=0&&k<idx.length&&!used.has(k)))].sort((a,b)=>a-b);if(!bi.length)continue;bi.forEach(k=>used.add(k));
+              const d=neuerBeleg();d.on=true;d._bilder=bi.map(k=>bilder[idx[k]]);d._bild=d._bilder[0];belegAusAntwort(x,d);if(bi.length>1)d._seitenInfo=bi.length;drafts.push(d)}
+            for(let k=0;k<idx.length;k++)if(!used.has(k))await einzeln([idx[k]]);
           }
           if(drafts.length){step=2;draw()}else{b.disabled=false}
         }catch(err){s.textContent='';b.disabled=false}
@@ -657,8 +677,8 @@ function edBeleg(b){
       <div class="blk"><h3>Belegbild</h3><div id="bImg"><p class="note">${b.bild?'Bild wird geladen …':'Kein Bild hinterlegt.'}</p></div>
       <div class="bar"><label class="btn" style="color:var(--ink);font-size:15px">${b.bild?'Bild ersetzen':'📷 Bild hinzufügen'}<input type="file" id="bFile" accept="image/*,application/pdf,.pdf" hidden></label>${b.bild?'<button data-act="erkennen">Neu auslesen</button>':''}</div></div>
       ${isNew?'':'<div class="bar"><span style="flex:1"></span><button class="ghost" data-act="delete" style="color:var(--acc)">Beleg löschen</button></div>'}`},
-    async after(){const box=$('#bImg');if(!box||!E||E.col!=='belege')return;const id=E.cur.id;const d=E._neuBild||(E.cur.bild?await bildGet(id):null);if(!E||E.cur.id!==id||!document.body.contains(box))return;
-      box.innerHTML=d?`<a href="#" data-act="gross"><img src="${d}" alt="Belegbild" style="max-width:100%;max-height:420px;border:1px solid var(--line);border-radius:8px"></a>`:`<p class="note">${E.cur.bild?'Bild ist gerade nicht erreichbar.':'Kein Bild hinterlegt.'}</p>`},
+    async after(){const box=$('#bImg');if(!box||!E||E.col!=='belege')return;const id=E.cur.id;const ds=E._neuBild?[E._neuBild]:(E.cur.bild?await belegBilder(E.cur):[]);const d=ds[0];if(!E||E.cur.id!==id||!document.body.contains(box))return;
+      box.innerHTML=d?`${ds.length>1?`<p class="note" style="margin:0 0 4px">${ds.length} Seiten</p>`:''}<div style="display:flex;gap:8px;flex-wrap:wrap">${ds.map((x,i)=>`<a href="#" data-act="gross"><img src="${x}" alt="Belegbild Seite ${i+1}" style="max-width:${ds.length>1?'48%':'100%'};max-height:420px;border:1px solid var(--line);border-radius:8px"></a>`).join('')}</div>`:`<p class="note">${E.cur.bild?'Bild ist gerade nicht erreichbar.':'Kein Bild hinterlegt.'}</p>`},
     change(t,k,o){
       if(t.dataset.arr==='saetze'){
         if(k==='satz'||k==='netto'){o.mwst=r2(num(o.netto)*num(o.satz)/100);const m=$(`[data-arr="saetze"][data-i="${t.dataset.i}"][data-k="mwst"]`);if(m)m.value=fmt2(o.mwst)}
@@ -674,12 +694,12 @@ function edBeleg(b){
     },
     acts:{addSatz(){E.cur.saetze.push({satz:7,netto:0,mwst:0});E.dirty=true;redraw()},
       rmSatz(b){E.cur.saetze.splice(+b.dataset.i,1);E.dirty=true;redraw()},
-      async gross(){const d=E._neuBild||await bildGet(E.cur.id);if(!d)return;const w=window.open();if(w){w.document.title='Beleg';const i=w.document.createElement('img');i.src=d;i.style.maxWidth='100%';w.document.body.appendChild(i)}else toast('Bitte Pop-ups erlauben')},
+      async gross(){const ds=E._neuBild?[E._neuBild]:await belegBilder(E.cur);if(!ds.length)return;const w=window.open();if(w){w.document.title='Beleg';for(const d of ds){const i=w.document.createElement('img');i.src=d;i.style.maxWidth='100%';i.style.display='block';w.document.body.appendChild(i)}}else toast('Bitte Pop-ups erlauben')},
       async erkennen(){const sample=await cap('sample');const lim=sample?await sample.limits().catch(()=>null):null;if(!lim?.images){toast('Auslesen geht nur in der App auf claude.ai');return}
-        const d=E._neuBild||await bildGet(E.cur.id);if(!d){toast('Kein Bild vorhanden');return}toast('Beleg wird gelesen …');
-        try{const r=await sample.json(belegPrompt(),{images:[dataBlob(d)]});const keep={id:E.cur.id,notiz:E.cur.notiz,bild:E.cur.bild,quelle:E.cur.quelle};belegAusAntwort(r,E.cur);Object.assign(E.cur,keep);delete E.cur.keinBeleg;E.dirty=true;redraw();toast('Ausgelesen – bitte prüfen und speichern')}catch(e){toast('Auslesen fehlgeschlagen')}},
-      async delete(){if(await ask('Beleg löschen?','Das Belegbild wird ebenfalls gelöscht. Achtung: Belege müssen in der Regel 8 Jahre aufbewahrt werden.',[['Abbrechen',''],['Löschen','ok','a']])!=='ok')return;await del('belege',E.cur.id);await bildDel(E.cur.id);closeEd(true)}},
-    async onSave(b){delete b.skAbz;if(b.skonto&&b.skonto.abgezogen==null){toast('Bitte angeben, ob Skonto abgezogen wurde');throw new Error('skonto')}if(E._neuBild){await bildPut(b.id,E._neuBild);b.bild=true;E._neuBild=null}for(const s of b.saetze)delete s._brutto;await put('belege',b)}});
+        const ds=E._neuBild?[E._neuBild]:await belegBilder(E.cur);const d=ds[0];if(!d){toast('Kein Bild vorhanden');return}toast('Beleg wird gelesen …');
+        try{const r=await sample.json(belegPrompt()+(ds.length>1?'\nDie Bilder sind Seiten desselben Belegs.':''),{images:ds.slice(0,Math.max(1,lim.images.maxCount||5)).map(dataBlob)});const keep={id:E.cur.id,notiz:E.cur.notiz,bild:E.cur.bild,quelle:E.cur.quelle};belegAusAntwort(r,E.cur);Object.assign(E.cur,keep);delete E.cur.keinBeleg;E.dirty=true;redraw();toast('Ausgelesen – bitte prüfen und speichern')}catch(e){toast('Auslesen fehlgeschlagen')}},
+      async delete(){if(await ask('Beleg löschen?','Das Belegbild wird ebenfalls gelöscht. Achtung: Belege müssen in der Regel 8 Jahre aufbewahrt werden.',[['Abbrechen',''],['Löschen','ok','a']])!=='ok')return;await del('belege',E.cur.id);await belegBilderDel(E.cur,1);await bildDel(E.cur.id);closeEd(true)}},
+    async onSave(b){delete b.skAbz;if(b.skonto&&b.skonto.abgezogen==null){toast('Bitte angeben, ob Skonto abgezogen wurde');throw new Error('skonto')}if(E._neuBild){await bildPut(b.id,E._neuBild);if(num(b.seiten)>1){await belegBilderDel(b,1);delete b.seiten}b.bild=true;E._neuBild=null}for(const s of b.saetze)delete s._brutto;await put('belege',b)}});
   edBody.onchange=async e=>{if(e.target.id!=='bFile'||!e.target.files[0]||!E)return;try{const {canvas}=await fileCanvas(e.target.files[0]);E._neuBild=canvasJpeg(canvas);E.dirty=true;E.after()}catch(x){toast('Datei konnte nicht geöffnet werden')}};
 }
 
@@ -778,9 +798,10 @@ async function exportMappe(){
   tbl(doc,{startY:35,head:[['Nr.','Datum','Lieferant','Gekauft von','Kategorie','Netto','MwSt.','Brutto']],body:[...bl.map((b,i)=>{const x=bt(b);return [String(i+1),dDE(b.datum),b.lieferant||'',b.kaeufer||'',katName(b.kat),fmt2(x.netto),fmt2(x.mwst),fmt2(x.brutto)]}),[{content:'Summe',colSpan:5,styles:{fontStyle:'bold'}},{content:fmt2(t.n),styles:{fontStyle:'bold'}},{content:fmt2(t.m),styles:{fontStyle:'bold'}},{content:fmt2(t.b),styles:{fontStyle:'bold'}}]],
     styles:{font:FN,fontSize:8.5,cellPadding:1.5},headStyles:{fillColor:[40,40,40]},columnStyles:{5:{halign:'right'},6:{halign:'right'},7:{halign:'right'}},margin:{left:20,right:20}});
   let fehlt=0;
-  for(let i=0;i<bl.length;i++){const b=bl[i];if(!b.bild)continue;const d=await bildGet(b.id);if(!d){fehlt++;continue}
-    doc.addPage();doc.setFont(FN,'bold');doc.setFontSize(10);const x=bt(b);doc.text(`${i+1}. ${dDE(b.datum)} · ${b.lieferant||''} · ${katName(b.kat)} · ${eur(x.brutto)}`,20,15);
-    try{const p=doc.getImageProperties(d);let w=170,h=w*p.height/p.width;if(h>265){h=265;w=h*p.width/p.height}doc.addImage(d,'JPEG',20+(170-w)/2,20,w,h,undefined,'FAST')}catch(e){fehlt++}}
+  for(let i=0;i<bl.length;i++){const b=bl[i];if(!b.bild)continue;const ds=await belegBilder(b);if(!ds.length){fehlt++;continue}
+    for(let sI=0;sI<ds.length;sI++){const d=ds[sI];
+    doc.addPage();doc.setFont(FN,'bold');doc.setFontSize(10);const x=bt(b);doc.text(`${i+1}. ${dDE(b.datum)} · ${b.lieferant||''} · ${katName(b.kat)} · ${eur(x.brutto)}${ds.length>1?` · Seite ${sI+1}/${ds.length}`:''}`,20,15);
+    try{const p=doc.getImageProperties(d);let w=170,h=w*p.height/p.width;if(h>265){h=265;w=h*p.width/p.height}doc.addImage(d,'JPEG',20+(170-w)/2,20,w,h,undefined,'FAST')}catch(e){fehlt++}}}
   await saveFile('Belegmappe_'+Z.l.replace(/\W+/g,'_')+'.pdf',doc.output('blob'));if(fehlt)toast(fehlt+' Bild(er) waren nicht erreichbar');
 }
 
@@ -1580,7 +1601,8 @@ Antworte nur mit JSON in genau diesem Format:
 {"lieferant":"Name oder leer","datum":"YYYY-MM-DD oder null","positionen":[{"artnr":"Artikelnummer oder leer","bez":"Bezeichnung, kurz und verständlich","menge":Zahl,"einheit":"Stk, m, kg, l, Pkt, Rolle …","ek":Einzelpreis netto pro Einheit als Zahl oder null,"artikelId":"ID aus der Lagerliste oder null"}]}
 Regeln:
 - ek ist der Einkaufspreis netto (ohne MwSt.) pro Einheit nach Rabatt. Steht nur ein Gesamtpreis da, durch die Menge teilen. Sind die Preise brutto (z. B. Kassenbon aus dem Baumarkt), durch 1,19 teilen. Preise pro 100 Stück oder pro 100 m auf eine Einheit umrechnen.
-- Versandkosten, Pfand, Zwischensummen, MwSt.-Zeilen und Gesamtsummen weglassen.
+- Versandkosten, Pfand, Zwischensummen, Überträge, MwSt.-Zeilen und Gesamtsummen weglassen.
+- Mehrere Bilder können Seiten desselben Lieferscheins bzw. derselben Rechnung sein: dann die Positionen aller Seiten zusammen auflisten, jede Position nur einmal (nicht doppelt, wenn sie auf zwei Fotos zu sehen ist).
 - Ist es ein Foto vom Material selbst ohne Beleg: Material erkennen, Menge zählen oder schätzen, ek null.
 - artikelId nur setzen, wenn es eindeutig dasselbe Material wie in der Lagerliste ist; sonst null.
 - Nichts erfinden, was nicht zu sehen ist.
