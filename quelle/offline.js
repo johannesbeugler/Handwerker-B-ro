@@ -193,7 +193,12 @@ function parseOcr(text) {
   if (dm) { const y = dm[3].length === 2 ? '20' + dm[3] : dm[3]; datum = `${y}-${dm[2].padStart(2, '0')}-${dm[1].padStart(2, '0')}` }
   const brutto = BAUMARKT.test(text);
   const out = [];
+  const SNRX = /(?:s\/n|\bsn\b|ser(?:ien)?[.\s-]*(?:nr|nummer)|seriennummer|fabrik[.\s-]*(?:nr|nummer))\.?\s*[:.#]?\s*([A-Z0-9][A-Z0-9\-\/.]{3,30})/i;
+  const TYPRX = /\b(?:typ|type|modell)\b\.?\s*[:.]?\s*([A-Z0-9][A-Z0-9\-\/.+,]{1,30}[A-Z0-9])/i;
   for (const l of lines) {
+    const snm = l.match(SNRX), tym = l.match(TYPRX), last = out[out.length - 1];
+    const rest = l.replace(SNRX, ' ').replace(TYPRX, ' ').replace(/[^a-zäöü]/gi, '');
+    if ((snm || tym) && last && rest.length < 4) { if (snm && !last.seriennr) last.seriennr = snm[1]; if (tym && !last.typ) last.typ = tym[1]; continue }
     if (SKIP.test(l) || !/[a-zäöü]{2}/i.test(l) || l.length < 5) continue;
     const prices = [...l.matchAll(/(?<![\d,.])(\d{1,5}(?:\.\d{3})*,\d{2})(?![\d,])\s*(?:€|eur)?/gi)].map(m => num(m[1]));
     // Menge mit Einheit, z. B. "100 m", "5 Stk", "2,5 kg"
@@ -202,7 +207,7 @@ function parseOcr(text) {
     if (mu) { menge = num(mu[1]); einheit = UNIT[mu[2].toLowerCase()] || mu[2] }
     else { const lead = l.match(/^(?:\d{1,3}\s+)?(\d{1,4})\s*[x×]?\s+[a-zäöü]/i); if (lead) menge = num(lead[1]) }
     // Bezeichnung: Zahlen am Anfang (Pos., Art.-Nr.) und Preise/Mengen am Ende entfernen
-    let bez = l.replace(/(?<![\d,.])\d{1,5}(?:\.\d{3})*,\d{2}(?![\d,])\s*(?:€|eur)?/gi, ' ');
+    let bez = l.replace(SNRX, ' ').replace(TYPRX, ' ').replace(/(?<![\d,.])\d{1,5}(?:\.\d{3})*,\d{2}(?![\d,])\s*(?:€|eur)?/gi, ' ');
     if (mu) bez = bez.replace(mu[0], ' ');
     bez = bez.replace(/^\s*(?:pos\.?\s*)?\d{1,3}\s+/i, '').replace(/^\s*[\d\-\/]{5,}\s+/, '').replace(/\s[A-Z]?\s?$/, '').replace(/\s+\d{1,4}\s*$/, '').replace(/\s+/g, ' ').trim();
     if (!/[a-zäöü]{3}/i.test(bez)) continue;
@@ -218,7 +223,7 @@ function parseOcr(text) {
       else ek = p2 / menge; // Einzelpreis passt nicht zur Summe → Summe ÷ Menge
     } else if (prices.length === 1 && menge === 1) ek = prices[0];
     if (ek != null && brutto) ek = ek / 1.19;
-    out.push({ artnr, bez: hit && !hit.lager ? hit.n : bez, menge, einheit: einheit || hit?.e || 'Stk', ek: ek == null ? null : Math.round(ek * 1000) / 1000, artikelId: hit?.lager ? hit.id : null });
+    out.push({ artnr, typ: tym ? tym[1] : '', seriennr: snm ? snm[1] : '', bez: hit && !hit.lager ? hit.n : bez, menge, einheit: einheit || hit?.e || 'Stk', ek: ek == null ? null : Math.round(ek * 1000) / 1000, artikelId: hit?.lager ? hit.id : null });
   }
   return { lieferant, datum, positionen: out };
 }

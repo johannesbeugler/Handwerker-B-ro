@@ -1594,7 +1594,7 @@ async function photoMaterial(mode){
     const maxN=lim.images.maxCount||5;
     const thumbs=()=>files.map((f,i)=>`<span style="position:relative;display:inline-block"><img src="${URL.createObjectURL(f)}" alt="Bild ${i+1}" style="height:84px;border-radius:6px;border:1px solid var(--line)"><button type="button" class="x" data-rm="${i}" aria-label="Bild entfernen" style="position:absolute;top:-6px;right:-6px;background:var(--card);min-width:28px;min-height:28px;border-radius:99px">✕</button></span>`).join(' ');
     const row=(l,i)=>`<div class="pos"><label class="chk" style="min-height:32px"><input type="checkbox" data-li="${i}" data-lk="on" ${l.on?'checked':''}> <b>${esc(l.bez||'Position '+(i+1))}</b></label>
-      <div class="f2"><label>Zuordnung<select data-li="${i}" data-lk="artikelId">${[['',mode==='lager'?'Neuer Artikel':'Eingekauft / frei'],...artOpts().slice(1)].map(([v,t])=>`<option value="${esc(v)}" ${v===(l.artikelId||'')?'selected':''}>${esc(t)}</option>`).join('')}</select></label><label>Bezeichnung<input data-li="${i}" data-lk="bez" value="${esc(l.bez)}"></label></div>
+      <div class="f2"><label>Zuordnung<select data-li="${i}" data-lk="artikelId">${[['',mode==='lager'?'Neuer Artikel':'Eingekauft / frei'],...artOpts().slice(1)].map(([v,t])=>`<option value="${esc(v)}" ${v===(l.artikelId||'')?'selected':''}>${esc(t)}</option>`).join('')}</select></label><label>Bezeichnung<input data-li="${i}" data-lk="bez" value="${esc(l.bez)}"></label><label>Typ<input data-li="${i}" data-lk="typ" value="${esc(l.typ||'')}"></label><label>Seriennummer${mode==='lager'?' (nicht ins Lager)':''}<input data-li="${i}" data-lk="sn" value="${esc(l.sn||'')}"></label></div>
       <div class="f3" style="grid-template-columns:repeat(3,minmax(0,1fr))"><label>Menge<input data-li="${i}" data-lk="menge" inputmode="decimal" value="${esc(fmt(l.menge,3))}"></label><label>Einheit<input data-li="${i}" data-lk="einheit" value="${esc(l.einheit)}"></label><label>EK € netto / Einheit<input data-li="${i}" data-lk="ek" inputmode="decimal" value="${l.ek==null?'':esc(fmt(l.ek,3))}"></label></div></div>`;
     const draw=()=>{
       if(step===1)dlgForm.innerHTML=`<h2>Material aus Foto</h2><p class="note" style="margin:0">Lieferschein, Rechnung, Kassenbon oder ein Foto vom Material. Bis zu ${maxN} Bilder. Du kannst ein Bild auch einfügen (Strg+V).</p>
@@ -1624,9 +1624,10 @@ async function photoMaterial(mode){
         ctl=new AbortController();
         const prompt=`Auf den Bildern sind Lieferscheine, Rechnungen, Kassenbons, Materiallisten oder Fotos von Material eines deutschen Handwerksbetriebs. Lies alle Materialpositionen heraus.
 Antworte nur mit JSON in genau diesem Format:
-{"lieferant":"Name oder leer","datum":"YYYY-MM-DD oder null","positionen":[{"artnr":"Artikelnummer oder leer","bez":"Bezeichnung, kurz und verständlich","menge":Zahl,"einheit":"Stk, m, kg, l, Pkt, Rolle …","ek":Einzelpreis netto pro Einheit als Zahl oder null,"artikelId":"ID aus der Lagerliste oder null"}]}
+{"lieferant":"Name oder leer","datum":"YYYY-MM-DD oder null","positionen":[{"artnr":"Artikelnummer oder leer","bez":"Bezeichnung mit Hersteller","typ":"genaue Typ-/Modellbezeichnung oder leer","seriennr":"Seriennummer(n) oder leer","menge":Zahl,"einheit":"Stk, m, kg, l, Pkt, Rolle …","ek":Einzelpreis netto pro Einheit als Zahl oder null,"artikelId":"ID aus der Lagerliste oder null"}]}
 Regeln:
 - ek ist der Einkaufspreis netto (ohne MwSt.) pro Einheit nach Rabatt. Steht nur ein Gesamtpreis da, durch die Menge teilen. Sind die Preise brutto (z. B. Kassenbon aus dem Baumarkt), durch 1,19 teilen. Preise pro 100 Stück oder pro 100 m auf eine Einheit umrechnen.
+- bez: Hersteller und Produktart verständlich (z. B. „ABB FI-Schalter 4-polig“). typ: die GENAUE Typ- bzw. Modellbezeichnung Zeichen für Zeichen wie aufgedruckt (z. B. „F204 A-40/0,03“, „DSZ15D-3x80A“), nichts abkürzen oder verallgemeinern. seriennr: Seriennummer(n) (S/N, SN, Ser.-Nr., Fabrik-Nr., Zählernummer), wenn auf dem Beleg oder dem Typenschild zu sehen, mehrere mit Komma; sonst leer.
 - Versandkosten, Pfand, Zwischensummen, Überträge, MwSt.-Zeilen und Gesamtsummen weglassen.
 - Mehrere Bilder können Seiten desselben Lieferscheins bzw. derselben Rechnung sein: dann die Positionen aller Seiten zusammen auflisten, jede Position nur einmal (nicht doppelt, wenn sie auf zwei Fotos zu sehen ist).
 - Ist es ein Foto vom Material selbst ohne Beleg: Material erkennen, Menge zählen oder schätzen, ek null.
@@ -1636,7 +1637,7 @@ Lager (id | Art.-Nr. | Bezeichnung | Einheit): ${JSON.stringify(all('artikel').m
         try{
           const r=await sample.json(prompt,{images:files,signal:ctl.signal});
           info={lieferant:r?.lieferant||'',datum:/^\d{4}-\d{2}-\d{2}$/.test(r?.datum||'')?r.datum:''};
-          lines=(Array.isArray(r?.positionen)?r.positionen:[]).map(p=>{const a=p.artikelId&&S.artikel[p.artikelId];return {on:true,artikelId:a?a.id:'',nr:String(p.artnr||''),bez:String(p.bez||''),menge:num(p.menge)||1,einheit:String(p.einheit||a?.einheit||'Stk'),ek:p.ek==null||p.ek===''?(a?num(a.ek):null):num(p.ek)}});
+          lines=(Array.isArray(r?.positionen)?r.positionen:[]).map(p=>{const a=p.artikelId&&S.artikel[p.artikelId];return {on:true,artikelId:a?a.id:'',nr:String(p.artnr||''),bez:String(p.bez||''),typ:String(p.typ||'').trim(),sn:String(p.seriennr||'').trim(),menge:num(p.menge)||1,einheit:String(p.einheit||a?.einheit||'Stk'),ek:p.ek==null||p.ek===''?(a?num(a.ek):null):num(p.ek)}});
           step=2;draw();
         }catch(err){const c=err?.code;s.textContent=c==='cancelled'?'':c==='not_granted'?'KI nicht verfügbar.':c==='image_rejected'?'Ein Bild konnte nicht gelesen werden. Bitte ein anderes Foto (JPG/PNG) nehmen.':c==='rate_limited'?'Gerade zu viele Anfragen. Bitte gleich nochmal versuchen.':c==='invalid_json'?'Die Antwort war unvollständig. Bitte nochmal versuchen.':'Erkennung fehlgeschlagen. Bitte nochmal versuchen.';b.disabled=false}
         busy=false;
@@ -1651,13 +1652,14 @@ async function photoToLager(){
   for(const l of r.lines){
     let a=l.artikelId&&S.artikel[l.artikelId];
     if(a){if(l.ek!=null&&num(l.ek))a.ek=num(l.ek);if(r.eingang)bestAdd(a,lg,num(l.menge));upd++}
-    else{a={id:uid(),nr:l.nr||'',name:l.bez.trim(),einheit:l.einheit||'Stk',ek:num(l.ek),bestand:0,min:0,aufschlag:null};if(r.eingang)bestSet(a,lg,num(l.menge));neu++}
+    else{a={id:uid(),nr:l.nr||'',name:bezVoll(l.bez,{typ:l.typ},false),einheit:l.einheit||'Stk',ek:num(l.ek),bestand:0,min:0,aufschlag:null};if(r.eingang)bestSet(a,lg,num(l.menge));neu++}
     await put('artikel',a);
     if(r.eingang)await put('buchungen',{id:uid(),typ:'eingang',quelle:'lager',lager:lg,datum:r.datum||today(),baustelleId:'',artikelId:a.id,name:a.name,menge:num(l.menge),einheit:a.einheit,ek:num(a.ek),auf:auf()});
   }
   toast(`${neu} neue Artikel, ${upd} aktualisiert${r.eingang&&LAGER().length>1?' (Lager '+lagerKurz(lg)+')':''}`);render();
 }
-const photoRows=r=>r.lines.map(l=>{const a=l.artikelId&&S.artikel[l.artikelId];return {artikelId:a?a.id:'',bez:a?a.name:l.bez,menge:num(l.menge),einheit:a?a.einheit:(l.einheit||'Stk'),ek:l.ek!=null?num(l.ek):num(a?.ek),auf:a?(a.aufschlag||auf()):auf()}});
+const bezVoll=(base,l,sn=true)=>{let b=String(base||'').trim();const t=(l.typ||'').trim();if(t&&!b.toLowerCase().includes(t.toLowerCase()))b+=(b?' ':'')+'Typ '+t;const n=(l.nr||'').trim();if(n&&!b.includes(n))b+=' (Art.-Nr. '+n+')';if(sn&&(l.sn||'').trim())b+='\nSerien-Nr.: '+l.sn.trim();return b};
+const photoRows=r=>r.lines.map(l=>{const a=l.artikelId&&S.artikel[l.artikelId];return {artikelId:a?a.id:'',bez:bezVoll(a?a.name:l.bez,l),menge:num(l.menge),einheit:a?a.einheit:(l.einheit||'Stk'),ek:l.ek!=null?num(l.ek):num(a?.ek),auf:a?(a.aufschlag||auf()):auf()}});
 
 /* ---------- Lagerbuchungen ---------- */
 async function bookOut(lines,{baustelleId,datum,regieId='',lager=''}){const lg=LAGER().includes(lager)?lager:aktLager();
