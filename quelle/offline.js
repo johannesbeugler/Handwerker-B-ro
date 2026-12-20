@@ -26,11 +26,37 @@ const downloads = {
     const ext = (filename.split('.').pop() || '').toLowerCase();
     const blob = data instanceof Blob ? data : new Blob([data], { type: MIME[ext] || 'application/octet-stream' });
     if (ext === 'json') localStorage.setItem(BK_KEY, new Date().toISOString());
+    const file = new File([blob], filename, { type: blob.type || MIME[ext] || 'application/octet-stream' });
+    const mobil = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    if (mobil && navigator.canShare && navigator.canShare({ files: [file] })) return shareSheet(file);
     const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = filename;
     document.body.append(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(a.href), 60000);
   }
 };
+
+// iPhone/Android: Datei über das Teilen-Menü weitergeben („In Dateien sichern“, Mail, WhatsApp …).
+// Das Teilen-Menü braucht einen frischen Fingertipp, darum ein eigenes Fenster mit Knopf.
+function shareSheet(file) {
+  return new Promise((res, rej) => {
+    const box = document.createElement('div');
+    box.style.cssText = 'position:fixed;inset:0;z-index:99999;background:rgba(0,0,0,.45);display:flex;align-items:flex-end;justify-content:center';
+    const kb = (file.size / 1024).toFixed(0);
+    box.innerHTML = `<div style="background:#fff;color:#222;width:100%;max-width:520px;border-radius:16px 16px 0 0;padding:18px 18px calc(18px + env(safe-area-inset-bottom));font:16px system-ui,sans-serif">
+      <b style="display:block;margin-bottom:4px">Datei ist fertig</b><div style="word-break:break-all;color:#555;margin-bottom:12px">${file.name.replace(/</g, '&lt;')} · ${kb} KB</div>
+      <button type="button" data-s="share" style="width:100%;padding:14px;font-size:17px;border:0;border-radius:10px;background:#1f6feb;color:#fff;margin-bottom:8px">Teilen / In Dateien sichern</button>
+      <button type="button" data-s="close" style="width:100%;padding:12px;font-size:16px;border:1px solid #ccc;border-radius:10px;background:#fff;color:#222">Schließen</button>
+      <div style="color:#777;font-size:13px;margin-top:10px">Tipp: Im Teilen-Menü „In Dateien sichern“ wählen, dann liegt die Datei in der Dateien-App. Oder direkt per Mail verschicken.</div></div>`;
+    const done = ok => { box.remove(); ok ? res() : rej(err('declined')) };
+    box.addEventListener('click', async e => {
+      const b = e.target.closest('button'); if (!b) { if (e.target === box) done(false); return }
+      if (b.dataset.s === 'close') return done(false);
+      try { await navigator.share({ files: [file], title: file.name }); done(true) }
+      catch (x) { if (x?.name !== 'AbortError') { toast('Teilen ging nicht – Datei wird geöffnet'); const u = URL.createObjectURL(file); window.open(u, '_blank'); setTimeout(() => URL.revokeObjectURL(u), 60000); done(true) } }
+    });
+    document.body.append(box);
+  });
+}
 
 /* ---------- Diktat (Spracherkennung des Browsers) ---------- */
 function makeDictation() {
