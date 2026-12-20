@@ -882,7 +882,10 @@ async function archivBlob(d){
 }
 /* Fragt beim ersten Herunterladen, ob festgeschrieben werden soll */
 async function rechnungAusgeben(d,erech){
-  if(d.archiv){const b=await archivBlob(d);if(!b){toast('Archiv-Datei ist gerade nicht erreichbar');return}await saveFile(d.archiv.datei,b);return}
+  if(d.archiv){const zfArch=/^ZUGFeRD/.test(d.archiv.typ||'');
+    if(erech&&!zfArch){const miss=eRechnungFehlt(d);if(miss.length){await ask('Für die E-Rechnung fehlt noch:',miss.join(' · '),[['OK','']]);return}
+      toast('E-Rechnung wird erstellt …');try{const b=await zugferdPdf(d);await saveFile('ZUGFeRD_'+d.archiv.datei,b)}catch(e){toast('E-Rechnung fehlgeschlagen: '+(e?.message||e))}return}
+    const b=await archivBlob(d);if(!b){toast('Archiv-Datei ist gerade nicht erreichbar');return}await saveFile(d.archiv.datei,b);return}
   if(erech){const miss=eRechnungFehlt(d);if(miss.length){await ask('Für die E-Rechnung fehlt noch:',miss.join(' · '),[['OK','']]);return}}
   const r=await ask('Rechnung festschreiben?',`Die Rechnung wird als ${eRechnungFehlt(d).length?'PDF':'E-Rechnung (ZUGFeRD)'} unveränderbar archiviert – so, wie der Kunde sie bekommt. Danach sind Korrekturen nur noch per Stornorechnung möglich (GoBD). Zum Prüfen vorher „Nur Vorschau“ wählen.`,[['Nur Vorschau','vor'],['Abbrechen',''],['Festschreiben & herunterladen','ok','p']]);
   if(r==='vor'){const b=pdfDok(d);if(b)await saveFile('ENTWURF_'+archivName(d),b);return}
@@ -1081,7 +1084,7 @@ function vDoks(typ){
   const qq=q[typ]||'';const l=sortBy(all('dokumente').filter(d=>d.typ===typ&&match(qq,d.nr,nameK(d.kundeId),d.betreff,nameB(d.baustelleId))),d=>(d.datum||'')+d.nr,true);
   const A=typ==='angebot';
   return `<div class="head"><h1>${A?'Angebote':'Rechnungen'}</h1><div class="bar"><input class="search" id="q_${typ}" placeholder="Suchen …" value="${esc(qq)}"><button class="p" data-go="${A?'newAngebot':'newRechnung'}">+ ${A?'Neues Angebot':'Neue Rechnung'}</button></div></div>
-  ${l.length?`<div class="list">${l.map(itemDok).join('')}</div>`:`<div class="empty">Noch keine ${A?'Angebote':'Rechnungen'}.</div>`}`;
+  ${l.length?`<div class="list">${l.map(d=>!A&&d.archiv?`<div style="display:flex;gap:6px;align-items:stretch"><div style="flex:1;min-width:0">${itemDok(d)}</div><button class="sm" data-dl="${esc(d.id)}" title="${/^ZUGFeRD/.test(d.archiv.typ||'')?'ZUGFeRD-Rechnung':'Rechnungs-PDF'} herunterladen" aria-label="Rechnung ${esc(d.nr)} herunterladen">⬇ ${/^ZUGFeRD/.test(d.archiv.typ||'')?'ZUGFeRD':'PDF'}</button></div>`:itemDok(d)).join('')}</div>`:`<div class="empty">Noch keine ${A?'Angebote':'Rechnungen'}.</div>`}`;
 }
 function lagerGruppe(a){
   const n=(a.name||'').toLowerCase();const k=KAT.find(x=>x.n.toLowerCase()===n);if(k)return k.g;
@@ -1195,6 +1198,7 @@ document.addEventListener('click',e=>{
   const o=e.target.closest('[data-open]');
   if(o&&main.contains(o)){const c=o.dataset.open,id=o.dataset.id;
     if(c==='dokumente')edDok(S.dokumente[id]);else if(c==='regie')edRegie(S.regie[id]);else if(c==='artikel')edArtikel(S.artikel[id]);else if(c==='baustellen')edBaustelle(S.baustellen[id]);else if(c==='kunden')edKunde(S.kunden[id]);else if(c==='buchung')buchungInfo(S.buchungen[id]);else if(c==='belege')edBeleg(S.belege[id]);else if(c==='journal')edJournal(S.journal[id]);else if(c==='termine')edTermin(S.termine[id]);return}
+  const dl=e.target.closest('[data-dl]');if(dl&&main.contains(dl)){const d=S.dokumente[dl.dataset.dl];if(d)rechnungAusgeben(d,false);return}
   const km=e.target.closest('[data-kmon]');if(km&&main.contains(km)){q.kmon=km.dataset.kmon;render();return}
   const kd=e.target.closest('[data-kday]');if(kd&&main.contains(kd)){edTermin(null,{datum:kd.dataset.kday});return}
   const g=e.target.closest('[data-go]');if(g&&!g.closest('#ed'))go(g.dataset.go);
@@ -1491,7 +1495,7 @@ function edDok(d,typ,extra){
     ${d.baustelleId&&!A?`<button class="sm" data-act="importBs">Offene Regieberichte & Material der Baustelle übernehmen</button>`:''}
     <div id="sumBox" style="margin-top:14px">${sumHtml(d)}</div></div>
     <div class="blk"><h3>Schlusstext</h3><textarea data-k="schluss" rows="3">${esc(d.schluss)}</textarea>${A?'':'<p class="note">{faellig} wird automatisch durch das Fälligkeitsdatum ersetzt.</p>'}</div>
-    <div class="bar">${!A&&d.archiv?`<button class="p" data-act="pdf">Original herunterladen</button>${d.storniertDurch||d.storno?'':'<button data-act="storno">Stornorechnung erstellen</button>'}`:`<button class="p" data-act="pdf">${A?'PDF herunterladen':'PDF (festschreiben)'}</button>${A?'<button data-act="toRechnung">In Rechnung umwandeln</button>':'<button data-act="erech">E-Rechnung (ZUGFeRD)</button>'}`}<button data-act="copy">Duplizieren</button><span style="flex:1"></span><button class="ghost" data-act="delete" style="color:var(--acc)">Löschen</button></div>`},
+    <div class="bar">${!A&&d.archiv?`<button class="p" data-act="pdf">⬇ ${/^ZUGFeRD/.test(d.archiv.typ||'')?'ZUGFeRD-Rechnung (Original)':'Original-PDF'} herunterladen</button>${/^ZUGFeRD/.test(d.archiv.typ||'')?'':'<button data-act="erech">⬇ E-Rechnung (ZUGFeRD)</button>'}${d.storniertDurch||d.storno?'':'<button data-act="storno">Stornorechnung erstellen</button>'}`:`<button class="p" data-act="pdf">${A?'PDF herunterladen':'PDF (festschreiben)'}</button>${A?'<button data-act="toRechnung">In Rechnung umwandeln</button>':'<button data-act="erech">E-Rechnung (ZUGFeRD)</button>'}`}<button data-act="copy">Duplizieren</button><span style="flex:1"></span><button class="ghost" data-act="delete" style="color:var(--acc)">Löschen</button></div>`},
    async change(t,k,o){
      if(k==='status'&&o.typ==='angebot'){redraw();return}
      if(k==='kundeId'||k==='baustelleId'){if(await handleNeu(t,k,o))return;if(k==='baustelleId'&&o.baustelleId&&!o.kundeId){o.kundeId=S.baustellen[o.baustelleId]?.kundeId||'';}redraw();return}
@@ -1533,7 +1537,7 @@ function edDok(d,typ,extra){
      for(const id of d._buch||[]){const b=S.buchungen[id];if(b){b.rechnungId=d.id;await put('buchungen',b)}}
      delete d._regies;delete d._buch;await put('dokumente',structuredClone(d));
    }});
-  E.after=()=>{if(angGesperrt(E?.cur)){edBody.querySelectorAll('input,select,textarea').forEach(x=>{if(x.dataset.k!=='status')x.disabled=true});edBody.querySelectorAll('[data-act]').forEach(x=>{if(!['pdf','copy','entsperren'].includes(x.dataset.act))x.hidden=true});return}if(!E?.cur?.archiv)return;edBody.querySelectorAll('input,select,textarea').forEach(x=>{if(!['status','bezahltAm'].includes(x.dataset.k))x.disabled=true});edBody.querySelectorAll('[data-act]').forEach(x=>{if(!['pdf','storno','copy','delete'].includes(x.dataset.act))x.hidden=true})};E.after();
+  E.after=()=>{if(angGesperrt(E?.cur)){edBody.querySelectorAll('input,select,textarea').forEach(x=>{if(x.dataset.k!=='status')x.disabled=true});edBody.querySelectorAll('[data-act]').forEach(x=>{if(!['pdf','copy','entsperren'].includes(x.dataset.act))x.hidden=true});return}if(!E?.cur?.archiv)return;edBody.querySelectorAll('input,select,textarea').forEach(x=>{if(!['status','bezahltAm'].includes(x.dataset.k))x.disabled=true});edBody.querySelectorAll('[data-act]').forEach(x=>{if(!['pdf','erech','storno','copy','delete'].includes(x.dataset.act))x.hidden=true})};E.after();
   if(extra&&!isNew)E.dirty=true;
   if(isNew&&extra&&(extra.positionen?.length||extra._regies))E.dirty=true;
 }
