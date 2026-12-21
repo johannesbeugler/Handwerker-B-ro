@@ -526,8 +526,27 @@ async function fileCanvas(file){
     const c=document.createElement('canvas');c.width=img.naturalWidth;c.height=img.naturalHeight;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(img,0,0);return {canvas:c,seiten:1}}
   finally{URL.revokeObjectURL(url)}
 }
-function canvasJpeg(src,maxChars=230000){
-  let side=1800,q=.72,d='';
+/* PDF-Seiten einzeln, weiße Ränder weg, scharf genug zum Lesen; dazu die Textebene (falls vorhanden) */
+function cropWeiss(c){
+  const x=c.getContext('2d'),{width:w,height:h}=c,d=x.getImageData(0,0,w,h).data;let t=h,b=-1,l=w,r=-1;
+  for(let y=0;y<h;y+=2)for(let i=0;i<w;i+=2){const k=(y*w+i)*4;if(d[k]<235||d[k+1]<235||d[k+2]<235){if(y<t)t=y;if(y>b)b=y;if(i<l)l=i;if(i>r)r=i}}
+  if(b<0)return c;const p=Math.round(Math.max(w,h)*.01);l=Math.max(0,l-p);t=Math.max(0,t-p);r=Math.min(w,r+p);b=Math.min(h,b+p);
+  if(r-l>w*.97&&b-t>h*.97)return c;const o=document.createElement('canvas');o.width=r-l;o.height=b-t;o.getContext('2d').drawImage(c,l,t,r-l,b-t,0,0,r-l,b-t);return o;
+}
+async function pdfSeiten(file,max=5){
+  const pj=await loadPdfjs();const pdf=await pj.getDocument({data:new Uint8Array(await file.arrayBuffer()),isEvalSupported:false}).promise;
+  const out=[];
+  for(let i=1;i<=Math.min(pdf.numPages,max);i++){
+    const pg=await pdf.getPage(i);const v0=pg.getViewport({scale:1});const sc=Math.min(4,3600/Math.max(v0.width,v0.height));const vp=pg.getViewport({scale:sc});
+    const c=document.createElement('canvas');c.width=Math.round(vp.width);c.height=Math.round(vp.height);const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);await pg.render({canvasContext:x,viewport:vp}).promise;
+    let text='';try{const tc=await pg.getTextContent();const rows=[];for(const it of tc.items){const s=(it.str||'');if(!s.trim())continue;const y=it.transform[5],xx=it.transform[4];let r=rows.find(r=>Math.abs(r.y-y)<3);if(!r)rows.push(r={y,it:[]});r.it.push([xx,s])}
+      rows.sort((a,b)=>b.y-a.y);text=rows.map(r=>r.it.sort((a,b)=>a[0]-b[0]).map(z=>z[1]).join('   ')).join('\n').trim()}catch(e){}
+    out.push({canvas:cropWeiss(c),text});
+  }
+  return {seiten:out,anzahl:pdf.numPages};
+}
+function canvasJpeg(src,maxChars=230000,side=1800){
+  let q=.72,d='';
   for(let t=0;t<12;t++){
     const sc=Math.min(1,side/Math.max(src.width,src.height));const c=document.createElement('canvas');c.width=Math.max(1,Math.round(src.width*sc));c.height=Math.max(1,Math.round(src.height*sc));
     const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(src,0,0,c.width,c.height);
@@ -1626,11 +1645,14 @@ async function photoMaterial(mode){
         ctl=new AbortController();
         const prompt=`Auf den Bildern sind Lieferscheine, Rechnungen, Kassenbons, Materiallisten oder Fotos von Material eines deutschen Handwerksbetriebs. Lies alle Materialpositionen heraus.
 Antworte nur mit JSON in genau diesem Format:
-{"lieferant":"Name oder leer","datum":"YYYY-MM-DD oder null","positionen":[{"artnr":"Artikelnummer oder leer","bez":"Hersteller + Produkt + Serie + genaue Typbezeichnung, ohne Artikelnummer","typ":"genaue Typ-/Modellbezeichnung oder leer","seriennr":"Seriennummer(n) oder leer","menge":Zahl,"einheit":"Stk, m, kg, l, Pkt, Rolle …","ek":Einzelpreis netto pro Einheit als Zahl oder null,"artikelId":"ID aus der Lagerliste oder null"}]}
+{"lieferant":"Name oder leer","datum":"YYYY-MM-DD oder null","positionen":[{"artnr":"Artikelnummer oder leer","bez":"Artikelbezeichnung 1:1 wie gedruckt","typ":"genaue Typ-/Modellbezeichnung oder leer","seriennr":"Seriennummer(n) oder leer","menge":Zahl,"einheit":"Stk, m, kg, l, Pkt, Rolle …","ek":Einzelpreis netto pro Einheit als Zahl oder null,"artikelId":"ID aus der Lagerliste oder null"}]}
 Regeln:
 - ek ist der Einkaufspreis netto (ohne MwSt.) pro Einheit nach Rabatt. Steht nur ein Gesamtpreis da, durch die Menge teilen. Sind die Preise brutto (z. B. Kassenbon aus dem Baumarkt), durch 1,19 teilen. Preise pro 100 Stück oder pro 100 m auf eine Einheit umrechnen.
-- bez: vollständige, genaue Bezeichnung nach dem Muster „Hersteller Produkt Serie Typ“, z. B. „Legrand Ladesteckdose Plexo66 Green'Up“, „Eltako Drehstromzähler DSZ15D-3x80A MID“, „ABB FI-Schalter F204 A-40/0,03“. Alle Angaben vom Beleg übernehmen (Produktart, Serie, Typ, Größe, Polzahl, Strom, Querschnitt, Farbe), nichts weglassen oder verallgemeinern. Großhändler-Kürzel des Herstellers ausschreiben (z. B. LEGR = Legrand, ELTA = Eltako, HAGE = Hager, SIEM = Siemens, ABB/ABBS = ABB, GIRA = Gira, JUNG = Jung, BJ = Busch-Jaeger, SCHN = Schneider Electric, OBO = OBO Bettermann, SPEL = Spelsberg, KAIS = Kaiser, WAGO = Wago, PHOE = Phoenix Contact, DEHN = Dehn). KEINE Artikelnummer, Bestellnummer, EAN oder Lieferanten-Nr. in bez – die gehören nur in artnr. Bei Großhändler-Rechnungen (Sonepar, FEGA & Schmitt, Rexel, Zander …) steht die Bezeichnung meist über ZWEI Zeilen: Zeile 1 = Hersteller-Kürzel + Produkt, Zeile 2 = Typ/Serie + Hersteller-Artikelnummer. Die zweite Zeile ist wichtig und muss (ohne die Nummer) mit in bez. Beispiel: „ELTA Drehstromzähler elektronisch / DSZ15D-3x80A MID geeicht 28380015“ → bez „Eltako Drehstromzähler elektronisch DSZ15D-3x80A MID geeicht“, typ „DSZ15D-3x80A MID“, artnr „28380015“. „LEGR Ladesteckdose / SAT00194 Plexo66 Green-UP SAT00194“ → bez „Legrand Ladesteckdose Plexo66 Green-Up“, typ „Plexo66 Green-Up“, artnr „SAT00194“. Die Nummer in der Spalte „Artikel-Nr.“ des Händlers (z. B. 664666) ist die Händler-Nummer und kommt nie in bez. Nicht durch den Namen aus der Lagerliste ersetzen.
-- Gratis-Positionen mit Preis 0,00 (Werbung, Willkommenspaket, Zugaben) und Hinweiszeilen wie „Lieferschein-Nr.“ weglassen. typ: die GENAUE Typ- bzw. Modellbezeichnung Zeichen für Zeichen wie aufgedruckt (z. B. „F204 A-40/0,03“, „DSZ15D-3x80A“), nichts abkürzen oder verallgemeinern. seriennr: Seriennummer(n) (S/N, SN, Ser.-Nr., Fabrik-Nr., Zählernummer), wenn auf dem Beleg oder dem Typenschild zu sehen, mehrere mit Komma; sonst leer.
+- bez: die Artikelbezeichnung EINS ZU EINS, Zeichen für Zeichen, genau so wie sie in der Spalte „Name“/„Bezeichnung“/„Artikel-Bezeichnung“ gedruckt ist – mit Hersteller-Kürzel (z. B. „BUSC“, „LEGR“, „ELTA“, „FRAE“), Groß-/Kleinschreibung, Bindestrichen, Schrägstrichen und der Hersteller-Nummer in Klammern. NICHTS ausschreiben, übersetzen, umstellen, kürzen, ergänzen oder korrigieren. Steht die Bezeichnung über zwei oder mehr Zeilen, die Zeilen mit einem Leerzeichen verbinden. Beispiele: „BUSC Steckdose 20 EW-53 ocean grau/blaugrün (2CKA002083A0817)“, „BUSC Steckdoseneinsatz SCHUKO 20 EUC-214 alpinweiß (2CKA002011A1888)“, „FRAE flexibles Isolierrohr FBY-EL-F 25 co2ntrol schwarz (26212025)“, „ELTA Drehstromzähler elektronisch DSZ15D-3x80A MID geeicht 28380015“. Nur die Händler-Nummer aus der eigenen Spalte „Artikelnummer“/„Artikel-Nr.“ (z. B. 105646) gehört NICHT in bez, sondern in artnr. Nicht durch den Namen aus der Lagerliste ersetzen. Nur bei einem Foto vom Material ohne Beleg selbst eine Bezeichnung bilden.
+- typ: zusätzlich die Typbezeichnung allein (z. B. „EW-53“, „DSZ15D-3x80A MID“) – sie steht ja schon in bez und wird nicht noch einmal angehängt.
+- ek: Steht nur ein Gesamtpreis der Zeile da (Spalte „Gesamt“), durch die Menge teilen (z. B. 50 Stück für 7,68 → 0,1536).
+- Gratis-Positionen mit Preis 0,00 (Werbung, Willkommenspaket, Zugaben) und Hinweiszeilen wie „Lieferschein-Nr.“ weglassen.
+- seriennr: Seriennummer(n) (S/N, SN, Ser.-Nr., Fabrik-Nr., Zählernummer), wenn auf dem Beleg oder dem Typenschild zu sehen, mehrere mit Komma; sonst leer.
 - Versandkosten, Pfand, Zwischensummen, Überträge, MwSt.-Zeilen und Gesamtsummen weglassen.
 - Mehrere Bilder können Seiten desselben Lieferscheins bzw. derselben Rechnung sein: dann die Positionen aller Seiten zusammen auflisten, jede Position nur einmal (nicht doppelt, wenn sie auf zwei Fotos zu sehen ist).
 - Ist es ein Foto vom Material selbst ohne Beleg: Material erkennen, Menge zählen oder schätzen, ek null.
@@ -1638,8 +1660,10 @@ Regeln:
 - Nichts erfinden, was nicht zu sehen ist.
 Lager (id | Art.-Nr. | Bezeichnung | Einheit): ${JSON.stringify(all('artikel').map(a=>[a.id,a.nr||'',a.name,a.einheit]))}`;
         try{
-          const imgs=[];for(const f of files){if(isPdf(f)||!(lim.images.mediaTypes||['image/jpeg','image/png']).includes(f.type)){const {canvas}=await fileCanvas(f);imgs.push(dataBlob(canvasJpeg(canvas,900000)))}else imgs.push(f)}
-          const r=await sample.json(prompt,{images:imgs,signal:ctl.signal});
+          const imgs=[],texte=[];for(const f of files){if(isPdf(f)||!(lim.images.mediaTypes||['image/jpeg','image/png']).includes(f.type)){if(isPdf(f)){const frei=Math.max(1,maxN-imgs.length-(files.length-files.indexOf(f)-1));const {seiten}=await pdfSeiten(f,frei);seiten.forEach((p,k)=>{imgs.push(dataBlob(canvasJpeg(p.canvas,900000,2400)));if(p.text)texte.push(`--- ${f.name||'PDF'}, Seite ${k+1} ---\n${p.text}`)})}
+            else{const {canvas}=await fileCanvas(f);imgs.push(dataBlob(canvasJpeg(canvas,900000,2400)))}}else imgs.push(f)}
+          const txt=texte.join('\n\n').slice(0,30000);
+          const r=await sample.json(prompt+(txt?`\n\nTEXT AUS DER PDF (maschinenlesbar, Zeichen für Zeichen exakt – für bez, artnr, menge und Preise IMMER diesen Text nehmen, das Bild nur für die Zuordnung der Spalten/Zeilen):\n${txt}`:''),{images:imgs,signal:ctl.signal});
           info={lieferant:r?.lieferant||'',datum:/^\d{4}-\d{2}-\d{2}$/.test(r?.datum||'')?r.datum:''};
           lines=(Array.isArray(r?.positionen)?r.positionen:[]).map(p=>{const a=p.artikelId&&S.artikel[p.artikelId];return {on:true,artikelId:a?a.id:'',nr:String(p.artnr||''),bez:String(p.bez||''),typ:String(p.typ||'').trim(),sn:String(p.seriennr||'').trim(),menge:num(p.menge)||1,einheit:String(p.einheit||a?.einheit||'Stk'),ek:p.ek==null||p.ek===''?(a?num(a.ek):null):num(p.ek)}});
           step=2;draw();
@@ -1662,7 +1686,7 @@ async function photoToLager(){
   }
   toast(`${neu} neue Artikel, ${upd} aktualisiert${r.eingang&&LAGER().length>1?' (Lager '+lagerKurz(lg)+')':''}`);render();
 }
-const bezVoll=(base,l,sn=true)=>{let b=String(base||'').trim();const t=(l.typ||'').trim();if(t&&!b.toLowerCase().includes(t.toLowerCase()))b+=(b?' ':'')+'Typ '+t;const n=(l.nr||'').trim();if(n.length>=4&&b.includes(n))b=b.split(n).join('').replace(/\(\s*\)/g,'').replace(/\s{2,}/g,' ').trim();if(sn&&(l.sn||'').trim())b+='\nSerien-Nr.: '+l.sn.trim();return b};
+const bezVoll=(base,l,sn=true)=>{let b=String(base||'').trim();const t=(l.typ||'').trim();if(!b&&t)b=t;if(sn&&(l.sn||'').trim())b+='\nSerien-Nr.: '+l.sn.trim();return b};
 const photoRows=r=>r.lines.map(l=>{const a=l.artikelId&&S.artikel[l.artikelId];return {artikelId:a?a.id:'',bez:bezVoll((l.bez||'').trim()||a?.name||'',l),menge:num(l.menge),einheit:a?a.einheit:(l.einheit||'Stk'),ek:l.ek!=null?num(l.ek):num(a?.ek),auf:a?(a.aufschlag||auf()):auf()}});
 
 /* ---------- Lagerbuchungen ---------- */

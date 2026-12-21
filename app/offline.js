@@ -149,11 +149,19 @@ async function prepImage(file) {
   const url = URL.createObjectURL(file);
   try {
     const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = url });
+    // Weißen Rand abschneiden (z. B. PDF-Seite mit Inhalt nur links), damit die Schrift beim Vergrößern groß genug wird
+    let W = img.naturalWidth, H = img.naturalHeight, sx = 0, sy = 0;
+    try {
+      const f = Math.min(1, 500 / Math.max(W, H)), tw = Math.max(1, Math.round(W * f)), th = Math.max(1, Math.round(H * f));
+      const t = document.createElement('canvas'); t.width = tw; t.height = th; const tx = t.getContext('2d', { willReadFrequently: true }); tx.drawImage(img, 0, 0, tw, th);
+      const d = tx.getImageData(0, 0, tw, th).data; let x0 = tw, y0 = th, x1 = -1, y1 = -1;
+      for (let y = 0; y < th; y++) for (let x = 0; x < tw; x++) { const o = (y * tw + x) * 4; if (d[o] + d[o + 1] + d[o + 2] < 540) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y } }
+      if (x1 > x0 && y1 > y0 && (x1 - x0) * (y1 - y0) < tw * th * 0.8) { const m = 6; sx = Math.max(0, (x0 - m) / f); sy = Math.max(0, (y0 - m) / f); W = Math.min(img.naturalWidth - sx, (x1 - x0 + 2 * m) / f); H = Math.min(img.naturalHeight - sy, (y1 - y0 + 2 * m) / f) }
+    } catch { }
     // Schrift muss groß genug sein: auf ca. 2500 px Breite bringen (auch hochskalieren, z. B. Bildschirmfotos), max. ~16 MP
-    const W = img.naturalWidth, H = img.naturalHeight;
-    let k = 2500 / Math.min(W, H) > 2500 / W ? 2500 / W : 2500 / W; k = Math.min(k, 3, Math.sqrt(16e6 / (W * H)));
-    const c = document.createElement('canvas'); c.width = Math.round(img.naturalWidth * k); c.height = Math.round(img.naturalHeight * k);
-    const x = c.getContext('2d'); x.filter = 'grayscale(1) contrast(1.4)'; x.drawImage(img, 0, 0, c.width, c.height);
+    const k = Math.min(2500 / W, 3, Math.sqrt(16e6 / (W * H)));
+    const c = document.createElement('canvas'); c.width = Math.round(W * k); c.height = Math.round(H * k);
+    const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.filter = 'grayscale(1) contrast(1.4)'; x.drawImage(img, sx, sy, W, H, 0, 0, c.width, c.height);
     return c;
   } finally { URL.revokeObjectURL(url) }
 }
@@ -203,30 +211,41 @@ function parseOcr(text) {
   let von = lines.findIndex(l => /(bezeichnung|artikel|beschreibung|text).{0,40}(menge|anzahl|stk)|(menge|anzahl).{0,40}(bezeichnung|artikel)/i.test(l));
   let bis = lines.findIndex((l, i) => i > von && /^(gesamtwert|gesamtbetrag|warenwert|nettobetrag|netto-?summe|summe|zwischensumme|endbetrag|rechnungsbetrag|gesamt\b)|gesamtwert|endbetrag/i.test(l));
   const teil = lines.slice(von >= 0 ? von + 1 : 0, bis > 0 ? bis : lines.length);
-  for (const l of teil) {
+  let pending = []; // Textzeilen ohne Preis, deren Zugehörigkeit noch offen ist
+  const anVorige = t => { const last = out[out.length - 1]; if (last && (last.bez + ' ' + t).length <= 200) last.bez = (last.bez + ' ' + t).trim() };
+  const pendingAnVorige = () => { if (pending.length) { anVorige(pending.join(' ')); pending = [] } };
+  for (const raw of teil) {
+    const l = raw.replace(/(\d):(\d{2})(?=\s|$)/g, '$1,$2').replace(/(\s\d{1,5})\.(\d{2})$/, '$1,$2');
     const snm = l.match(SNRX), tym = l.match(TYPRX), last = out[out.length - 1];
     const rest = l.replace(SNRX, ' ').replace(TYPRX, ' ').replace(/[^a-zäöü]/gi, '');
     if ((snm || tym) && last && rest.length < 4) { if (snm && !last.seriennr) last.seriennr = snm[1]; if (tym && !last.typ) last.typ = tym[1]; continue }
-    if (SKIP.test(l) || !/[a-zäöü]{2}/i.test(l) || l.length < 5) continue;
     const prices = [...l.matchAll(/(?<![\d,.])(\d{1,5}(?:\.\d{3})*,\d{2})(?![\d,])\s*(?:€|eur)?/gi)].map(m => num(m[1]));
+    if (SKIP.test(l) || (!/[a-zäöü]{2}/i.test(l) && !(prices.length && /^\s*(?:\d{1,3}\s+)?\d{4,}/.test(l))) || l.length < 5) continue;
     // Menge mit Einheit, z. B. "100 m", "5 Stk", "2,5 kg"
     let menge = null, einheit = '';
-    const mu = [...l.matchAll(new RegExp(/(?:^|\s)(\d{1,5}(?:,\d{1,3})?)\s*(stk|stck|st|stück|stueck|mtr|meter|lfm|m|rolle|rol|ring|pkt|pak|pack|ve|kg|ltr|l|set|kart|btl|ds|paar|pa)\b\.?/.source, 'gi'))].pop() || null;
+    const vorPreis = l.match(/\s(\d{1,5})\s+(?=-?\d{1,5}(?:\.\d{3})*,\d{2}\s*(?:€|eur)?\s*$)/i) || l.match(/\s(\d{1,5})\s+(?=-?\d{1,5}(?:\.\d{3})*,\d{2}\s+-?\d{1,5}(?:\.\d{3})*,\d{2}\s*(?:€|eur)?\s*$)/i);
+    let mu = [...l.matchAll(new RegExp(/(?:^|\s)(\d{1,5}(?:,\d{1,3})?)\s*(stk|stck|st|stück|stueck|mtr|meter|lfm|m|rolle|rol|ring|pkt|pak|pack|ve|kg|ltr|l|set|kart|btl|ds|paar|pa)\b\.?/.source, 'gi'))].pop() || null;
+    if (mu && vorPreis && /\d[a-z]/i.test(mu[0])) mu = null; // „100M“ gehört zur Bezeichnung, die Menge steht vor dem Preis
     if (mu) { menge = num(mu[1]); einheit = UNIT[mu[2].toLowerCase()] || mu[2] }
     let mpe = null;
-    if (!mu) { mpe = l.match(/\s(\d{1,4})[\s.](1|10|100)\s+(?=-?\d{1,5}(?:\.\d{3})*,\d{2})/); if (mpe) menge = num(mpe[1]) }
+    if (!mu) { mpe = vorPreis || l.match(/\s(\d{1,4})[\s.](1|10|100)\s+(?=-?\d{1,5}(?:\.\d{3})*,\d{2})/); if (mpe) menge = num(mpe[1]) }
     if (mu || mpe) { }
     else { const lead = l.match(/^(?:\d{1,3}\s+)?(\d{1,4})\s*[x×]?\s+[a-zäöü]/i); if (lead) menge = num(lead[1]) }
     // Bezeichnung: Zahlen am Anfang (Pos., Art.-Nr.) und Preise/Mengen am Ende entfernen
-    let bez = l.replace(SNRX, ' ').replace(TYPRX, ' $1 ').replace(/(?<![\d,.])\d{1,5}(?:\.\d{3})*,\d{2}(?![\d,])\s*(?:€|eur)?/gi, ' ');
+    let bez = l.replace(SNRX, ' ').replace(/(?<![\d,.])\d{1,5}(?:\.\d{3})*,\d{2}(?![\d,])\s*(?:€|eur)?/gi, ' ');
     if (mu) bez = bez.replace(mu[0], ' ');
     if (mpe) bez = bez.replace(mpe[0], ' ');
     bez = bez.replace(/^\s*(?:pos\.?\s*)?\d{1,3}\s+/i, '').replace(/^\s*[\d\-\/]{5,}\s+/, '').replace(/\s[A-Z]?\s?$/, '').replace(/\s+\d{1,4}\s*$/, '').replace(/\s+/g, ' ').trim();
-    bez = herstellerAus(bez.replace(/(^|\s)\d{5,}(?=\s|$)/g, ' ').replace(/(^|\s)[A-Z]{1,4}[0O]?\d{5,}(?=\s|$)/g, ' ').replace(/\(\s*\)/g, ' ').replace(/\s+/g, ' ').trim());
-    if (!/[a-zäöü]{3}/i.test(bez)) continue;
+    bez = bez.replace(/\(\s*\)/g, ' ').replace(/\s+/g, ' ').trim(); // wortgetreu: Hersteller-Kürzel und Herstellernummer bleiben
+    if (!/[a-zäöü]{2}/i.test(bez) && !(prices.length && pending.length)) continue;
     const artnr = (l.match(/\b(\d{5,})\b/) || [])[1] || '';
     const hit = bestMatch(bez);
-    if (!prices.length && !mu && !mpe && (!hit || !/^\d/.test(l) || menge == null)) { const last = out[out.length - 1]; if (last && last._raw && (last.bez + ' ' + bez).length <= 160) last.bez += ' ' + bez; continue } // nur Text ohne Menge/Preis → vermutlich Adresse o. Ä.
+    if (!prices.length && !mu && !mpe && (!hit || !/^\d/.test(l) || menge == null)) { // Textzeile ohne Preis: Fortsetzung oder Anfang der nächsten Bezeichnung
+      if (!/[a-zäöü]{2}/i.test(bez)) continue;
+      if (!pending.length && /^[a-zäöüß(\d]/.test(bez)) anVorige(bez); else pending.push(bez);
+      continue }
+    // Neue Position: offene Zeilen davor gehören zu ihr, wenn ihre eigene Bezeichnung fehlt oder klein/mit Klammer beginnt
+    if (pending.length) { if (!bez || /^[a-zäöüß(]/.test(bez)) { bez = (pending.join(' ') + ' ' + bez).trim(); pending = [] } else pendingAnVorige() }
     if (menge == null) menge = 1;
     let ek = null;
     if (prices.length >= 2) {
@@ -234,24 +253,59 @@ function parseOcr(text) {
       if (Math.abs(p1 * menge - p2) < 0.05 * Math.max(1, p2)) ek = p1;
       else if (Math.abs(p1 * menge / 100 - p2) < 0.05 * Math.max(1, p2)) ek = p1 / 100;
       else ek = p2 / menge; // Einzelpreis passt nicht zur Summe → Summe ÷ Menge
-    } else if (prices.length === 1 && menge === 1) ek = prices[0];
+    } else if (prices.length === 1 && (menge === 1 || mpe)) ek = prices[0] / menge; // eine Spalte = Gesamtpreis der Position
     if (ek != null && brutto) ek = ek / 1.19;
     if (prices.length && prices.every(p => p === 0)) { out.push({ _raw: true, _weg: true, bez: '' }); continue } // Gratisposition (0,00 €) weglassen
     out.push({ artnr, typ: tym ? tym[1] : '', seriennr: snm ? snm[1] : '', bez, _raw: true, menge, einheit: einheit || hit?.e || 'Stk', ek: ek == null ? null : Math.round(ek * 1000) / 1000, artikelId: hit?.lager ? hit.id : null });
   }
+  pendingAnVorige();
   for (let i = out.length - 1; i >= 0; i--) { if (out[i]._weg) out.splice(i, 1); else delete out[i]._raw }
   return { lieferant, datum, positionen: out };
 }
 
-async function ocrMaterial(images, signal) {
+// Text mit Wortpositionen lesen und Zeilen selbst bilden: so bleiben Tabellenzeilen auch bei
+// zweizeiligen Bezeichnungen sauber getrennt (Tesseracts eigene Zeilen mischen sonst Spalten).
+async function leseZeilen(w, canvas) {
+  await w.setParameters({ tessedit_pageseg_mode: '11', preserve_interword_spaces: '0' });
+  const { data } = await w.recognize(canvas, {}, { blocks: true, text: true });
+  const words = [];
+  for (const b of data.blocks || []) for (const p of b.paragraphs || []) for (const l of p.lines || []) for (const wd of l.words || []) {
+    const t = String(wd.text || '').trim(); if (!t || wd.confidence < (/^\d+$/.test(t) ? 0 : 15)) continue;
+    words.push({ t, x: wd.bbox.x0, x1: wd.bbox.x1, yc: (wd.bbox.y0 + wd.bbox.y1) / 2, h: wd.bbox.y1 - wd.bbox.y0 });
+  }
+  if (!words.length) return data.text || '';
+  const hs = words.map(w => w.h).sort((a, b) => a - b), h = hs[Math.floor(hs.length / 2)] || 20;
+  // Von links nach rechts: jedes Wort an die Zeile hängen, deren letztes Wort links davon auf gleicher Höhe liegt
+  // (vergleicht mit dem Nachbarwort, nicht mit einer festen Höhe → schiefe Fotos gehen auch)
+  words.sort((a, b) => a.x - b.x);
+  const zeilen = [];
+  for (const wd of words) {
+    let best = null, bd = Infinity;
+    for (const z of zeilen) { const l = z.w[z.w.length - 1]; if (l.x1 > wd.x + h * 0.5) continue; const dy = Math.abs(l.yc - wd.yc); if (dy < h * 0.55) { const d = dy * 4 + (wd.x - l.x1) / 20; if (d < bd) { bd = d; best = z } } }
+    if (best) best.w.push(wd); else zeilen.push({ w: [wd] });
+  }
+  zeilen.sort((a, b) => a.w[0].yc - b.w[0].yc);
+  return zeilen.map(z => z.w.map(w => w.t).join(' ')).join('\n');
+}
+async function ocrMaterial(images, signal, prompt = '') {
+  // PDF mit Textebene: den echten Text nehmen statt Texterkennung (Zeichen für Zeichen genau)
+  const mi = prompt.indexOf('TEXT AUS DER PDF');
+  if (mi >= 0) {
+    const pdfTxt = prompt.slice(prompt.indexOf('\n', mi) + 1);
+    const seiten = (pdfTxt.match(/^--- .*Seite \d+ ---$/gm) || []).length;
+    if (seiten >= images.length && /[a-zäöü]{3}/i.test(pdfTxt)) {
+      const r = parseOcr(pdfTxt.replace(/^--- .*Seite \d+ ---$/gm, ''));
+      r._local = true;
+      if (r.positionen.length) { toast('Aus dem PDF-Text gelesen – bitte kurz prüfen'); return r }
+    }
+  }
   setStatus('Texterkennung auf dem Gerät wird vorbereitet …');
   const w = await getOcr(m => { if (m.status === 'recognizing text') setStatus('Text wird gelesen … ' + Math.round((m.progress || 0) * 100) + ' %') });
   let text = '';
   for (let i = 0; i < images.length; i++) {
     if (signal?.aborted) throw err('cancelled');
     setStatus(`Bild ${i + 1} von ${images.length} wird gelesen …`);
-    const { data } = await w.recognize(await prepImage(images[i]));
-    text += '\n' + data.text;
+    text += '\n' + await ocrText(images[i], i, images.length, signal);
   }
   const r = parseOcr(text);
   r._local = true;
@@ -271,10 +325,10 @@ async function ocrText(img, i, n, signal) {
   const pre = n > 1 ? `Bild ${i + 1} von ${n}: ` : '';
   setStatus(pre + 'Texterkennung auf dem Gerät wird vorbereitet …');
   const w = await getOcr(m => { if (m.status === 'recognizing text') setStatus(pre + 'Text wird gelesen … ' + Math.round((m.progress || 0) * 100) + ' %') });
-  const { data } = await w.recognize(await prepImage(img));
+  const txt = await leseZeilen(w, await prepImage(img));
   if (signal?.aborted) throw err('cancelled');
-  if (key) { ocrCache.set(key, data.text); if (ocrCache.size > 30) ocrCache.delete(ocrCache.keys().next().value) }
-  return data.text;
+  if (key) { ocrCache.set(key, txt); if (ocrCache.size > 30) ocrCache.delete(ocrCache.keys().next().value) }
+  return txt;
 }
 const jsonAfter = (prompt, marker, end = '\n') => { const i = prompt.indexOf(marker); if (i < 0) return null; const rest = prompt.slice(i + marker.length); const j = rest.indexOf(end); try { return JSON.parse((j < 0 ? rest : rest.slice(0, j)).trim()) } catch { return null } };
 function promptInfo(prompt) {
@@ -340,7 +394,8 @@ function parseBeleg(text, P) {
   // Datum: bevorzugt neben „Datum“, sonst erstes Datum
   const dRx = /\b(\d{1,2})[.\-\/](\d{1,2})[.\-\/](20\d{2}|\d{2})\b|\b(20\d{2})-(\d{2})-(\d{2})\b/;
   const toIso = m => { if (!m) return null; let d, mo, y; if (m[4]) { y = m[4]; mo = m[5]; d = m[6] } else { d = m[1]; mo = m[2]; y = m[3].length === 2 ? '20' + m[3] : m[3] } if (+mo < 1 || +mo > 12 || +d < 1 || +d > 31) return null; return `${y}-${String(mo).padStart(2, '0')}-${String(d).padStart(2, '0')}` };
-  for (const l of lines) { if (RX.datumKw.test(l) && !/(liefer|leistungs).*bis|f[äa]llig|zahlbar/i.test(l)) { const iso = toIso(l.match(dRx)); if (iso) { r.datum = iso; break } } }
+  for (const l of lines) { if (/(rechnungs|beleg|bon)-?\s?datum|\bvom\b|^datum/i.test(l)) { const iso = toIso(l.match(dRx)); if (iso) { r.datum = iso; break } } }
+  if (!r.datum) for (const l of lines) { if (RX.datumKw.test(l) && !/(liefer|leistungs).*bis|f[äa]llig|zahlbar/i.test(l)) { const iso = toIso(l.match(dRx)); if (iso) { r.datum = iso; break } } }
   if (!r.datum) for (const l of lines) { if (/f[äa]llig|zahlbar bis|skonto/i.test(l)) continue; const iso = toIso(l.match(dRx)); if (iso) { r.datum = iso; break } }
   // Rechnungsnummer
   for (const l of lines) { const m = l.match(RX.nr) || l.match(RX.nr2); if (m && /\d/.test(m[1])) { r.belegnr = m[1].replace(/[.\-\/]+$/, ''); break } }
@@ -352,6 +407,10 @@ function parseBeleg(text, P) {
   const brutto = br.length ? br.reduce((a, b) => Math.abs(b.v) >= Math.abs(a.v) ? b : a).v : 0;
   const nettoC = pick(RX.netto, /brutto|zwischensumme\s*brutto/i);
   let netto = nettoC.length ? nettoC.reduce((a, b) => Math.abs(b.v) >= Math.abs(a.v) ? b : a).v : 0;
+  // Beschriftete Beträge in einer Zeile, z. B. „Netto 23,05 MwSt 4,38 Brutto 27,43“
+  const lab = (rx) => { for (const l of lines) { const m = l.match(rx); if (m) { const v = moneys(m[1]); if (v.length) return v[0] } } return 0 };
+  const labBrutto = lab(/brutto\s*(?:eur|€)?\s*:?\s*(-?\d[\d.\s]*[,.]\d{2})/i), labNetto = lab(/netto\s*(?:eur|€)?\s*:?\s*(-?\d[\d.\s]*[,.]\d{2})/i), labMwst = lab(/(?:mwst|ust|steuer)\s*(?:eur|€)?\s*:?\s*(-?\d[\d.\s]*[,.]\d{2})(?!\s*%)/i);
+  if (!netto && labNetto) netto = labNetto;
   // Steuerzeilen je Satz
   const proSatz = {};
   for (let i = 0; i < lines.length; i++) {
@@ -367,7 +426,8 @@ function parseBeleg(text, P) {
   }
   let saetze = Object.values(proSatz).map(s => ({ satz: s.satz, netto: r2o(s.netto), mwst: r2o(s.mwst), nurSteuer: s.nurSteuer }));
   const sum = a => r2o(a.reduce((x, s) => x + s.netto + s.mwst, 0));
-  let total = brutto;
+  let total = brutto || labBrutto || (labNetto && labMwst ? r2o(labNetto + labMwst) : 0);
+  if (!saetze.length && labNetto && labMwst) { const q = labMwst / labNetto; const satz = Math.abs(q - 0.07) < 0.01 ? 7 : 19; saetze = [{ satz, netto: labNetto, mwst: labMwst }] }
   if (!total && saetze.length && !saetze.some(s => s.nurSteuer)) total = sum(saetze);
   if (!total && netto && saetze.length === 1) total = r2o(netto + saetze[0].mwst);
   if (total) {
@@ -476,7 +536,7 @@ const sample = {
       }
     }
     if (images.length && prompt.includes('"istBeleg"')) return ocrBeleg(prompt, images, opt.signal);
-    if (images.length && prompt.includes('"positionen"')) return ocrMaterial(images, opt.signal);
+    if (images.length && prompt.includes('"positionen"')) return ocrMaterial(images, opt.signal, prompt);
     throw err('offline'); // Text: die App nimmt dann ihre einfache Erkennung
   }
 };
@@ -680,5 +740,5 @@ document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id
 
 const where = () => backend?.where ? backend.where() : 'Deine Daten liegen nur auf diesem Gerät (in der installierten App).';
 const label = () => backend?.label ? backend.label() : '✓ Auf diesem Gerät gespeichert';
-window.HWoff = { card, parseOcr, parseBeleg, gruppiere, ocrText, bestMatch, where, label, afterRender, setBackend: b => { backend = b } };
+window.HWoff = { card, parseOcr, parseBeleg, gruppiere, ocrText, prepImage, getOcr, bestMatch, where, label, afterRender, setBackend: b => { backend = b } };
 })();
