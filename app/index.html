@@ -129,6 +129,7 @@ canvas.sig{width:100%;height:170px;background:#fff;border:1px dashed var(--mute)
 .item.stock .qty{flex:none;text-align:right;font-size:26px;font-weight:800;line-height:1;color:var(--pri)}
 .item.stock .qty small{display:block;font-size:13px;font-weight:600;color:var(--mute)}
 .item.stock.low .qty{color:var(--acc)}
+#pv{position:fixed;inset:0;background:#555;z-index:30;overflow-y:auto;overscroll-behavior:contain}#pv[hidden]{display:none}.pvh{position:sticky;top:0;display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 14px;background:var(--bg);color:var(--ink);z-index:2;box-shadow:0 1px 6px #0006}#pvB{padding:10px 8px 40px;display:grid;gap:10px;justify-items:center}#pvB canvas{width:min(100%,820px);height:auto;background:#fff;box-shadow:0 2px 10px #0008}#pvB .pvm{color:#fff;padding:30px;text-align:center}
 #toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:12px 18px;border-radius:8px;z-index:40;font-weight:600;max-width:90vw}
 #toast[hidden]{display:none}
 dialog{border:0;border-radius:12px;padding:0;background:var(--card);color:var(--ink);width:min(520px,94vw);max-height:90vh}
@@ -155,6 +156,7 @@ pre,.scroll{overflow-x:auto}
 <div class="edh"><div class="wrap"><button class="ghost" id="edClose" aria-label="Schließen">✕ Schließen</button><h2 id="edTitle"></h2><button class="p" id="edSave">Speichern</button></div></div>
 <div class="wrap" id="edBody"></div>
 </section>
+<div id="pv" hidden><div class="pvh"><b id="pvT">Vorschau</b><button class="p" id="pvX">✕ Schließen</button></div><div id="pvB"></div></div>
 <dialog id="dlg"><form method="dialog" id="dlgForm"></form></dialog>
 <div id="toast" hidden></div>
 <script src="offline.js"></script><script src="firebase-config.js"></script><script src="lib/firebase.min.js"></script><script src="firebase.js"></script><script src="lib/jspdf.umd.min.js"></script>
@@ -416,7 +418,7 @@ function pdfDok(d){
   if(d.betreff){doc.setFontSize(10.5);doc.text(doc.splitTextToSize(d.betreff,170),20,y);y+=6}
   y=textBlock(doc,d.einleitung,y+2);
   let pn=0;
-  const body=(d.positionen||[]).map(p=>p.art==='text'?[{content:p.bez||'',colSpan:6,styles:{fontStyle:'bold'}}]:[String(++pn),fmt(num(p.menge),3),p.einheit||'',p.bez||'',fmt2(p.ep),fmt2(r2(num(p.menge)*num(p.ep)))]);
+  const body=(d.positionen||[]).map(p=>p.art==='text'?[{content:p.bez||'',colSpan:6,styles:{fontStyle:'bold'}}]:[String(++pn),fmt(num(p.menge),3),p.einheit||'',d.archiv?(p.bez||''):mm2(p.bez||''),fmt2(p.ep),fmt2(r2(num(p.menge)*num(p.ep)))]);
   y=tbl(doc,{startY:y+2,head:[['Pos.',{content:'Menge',styles:{halign:'right'}},'Einh.','Bezeichnung',{content:'EP €',styles:{halign:'right'}},{content:'GP €',styles:{halign:'right'}}]],body,theme:'plain',styles:{font:FN,fontSize:9,cellPadding:1.6,textColor:[26,24,23],lineColor:[225,225,225],lineWidth:{bottom:.2}},headStyles:{fontStyle:'bold',fillColor:[238,238,238]},columnStyles:{0:{cellWidth:11},1:{cellWidth:16,halign:'right'},2:{cellWidth:13},4:{cellWidth:22,halign:'right'},5:{cellWidth:24,halign:'right'}},margin:{left:20,right:20,top:25,bottom:28}});
   y+=6;if(y>235){doc.addPage();y=25}
   const line=(a,b,bold)=>{doc.setFont(FN,bold?'bold':'normal');doc.setFontSize(bold?11:10);doc.text(a,125,y);doc.text(b,190,y,{align:'right'});y+=bold?7:5.5};
@@ -1022,6 +1024,7 @@ const main=$('#main');
 function route(){const h=location.hash.slice(1);view=VIEWS.includes(h)?h:'start';$$('#tabs a').forEach(a=>a.classList.toggle('on',a.getAttribute('href')==='#'+view));render()}
 window.addEventListener('hashchange',route);
 function render(){
+  try{mm2Sync()}catch(e){console.warn('mm2',e)}
   $('#firmName').textContent=F().name||'';
   const fn={start:vStart,kalender:vKalender,regie:vRegie,angebote:()=>vDoks('angebot'),rechnungen:()=>vDoks('rechnung'),buchhaltung:vBuch,lager:vLager,baustellen:vBaustellen,kunden:vKunden,einstellungen:()=>vSettings()+(window.HWoff?HWoff.card():'')}[view];
   const fa=document.activeElement,fid=fa?.id,pos=fa?.selectionStart;
@@ -1229,6 +1232,26 @@ function go(a,arg){
   ({newRegie:()=>edRegie(null,arg),newAngebot:()=>edDok(null,'angebot',arg),newRechnung:()=>edDok(null,'rechnung',arg),buchen:()=>edBuchen(arg),newBaustelle:()=>edBaustelle(null),newKunde:()=>edKunde(null),newArtikel:()=>edArtikel(null),eingang:()=>wareneingang(arg),importArtikel:importArtikel,photoLager:photoToLager,belegFoto:()=>belegeErfassen().then(n=>{if(n){sub.buchhaltung='belege';if(view!=='buchhaltung')location.hash='buchhaltung';else render()}}),newBeleg:()=>edBeleg(null),newJournal:()=>edJournal(null),newTermin:()=>edTermin(null),umlagern,auslagenCsv,icsAlle,stundenCsv,stundenPdf,exportArchiv,anfang:anfangsbestand,exportCsv,exportMappe,voiceLager:voiceLager,backup:backupAlle})[a]?.();
 }
 
+/* ---------- Vorschau (PDF direkt ansehen, ohne Download) ---------- */
+async function vorschau(d){
+  const pv=$('#pv'),box=$('#pvB');$('#pvT').textContent='Vorschau – '+(d.typ==='angebot'?'Angebot ':'Rechnung ')+(d.nr||'');
+  box.innerHTML='<div class="pvm">Vorschau wird erstellt …</div>';pv.hidden=false;document.body.classList.add('noscroll');pv.scrollTop=0;
+  try{
+    const blob=d.archiv?await archivBlob(d):pdfDok(d);if(!blob)throw new Error('PDF konnte nicht erstellt werden');
+    const pj=await loadPdfjs();const pdf=await pj.getDocument({data:new Uint8Array(await blob.arrayBuffer()),isEvalSupported:false}).promise;
+    box.innerHTML='';const w=Math.min(innerWidth,820)*(devicePixelRatio>1?2:1.6);
+    for(let i=1;i<=pdf.numPages;i++){
+      const pg=await pdf.getPage(i),v0=pg.getViewport({scale:1}),vp=pg.getViewport({scale:Math.min(3,w/v0.width)});
+      const c=document.createElement('canvas');c.width=Math.round(vp.width);c.height=Math.round(vp.height);box.appendChild(c);
+      const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);await pg.render({canvasContext:x,viewport:vp}).promise;
+      if(pv.hidden)return;
+    }
+  }catch(e){box.innerHTML='<div class="pvm">Vorschau nicht möglich: '+esc(e?.message||String(e))+'</div>'}
+}
+function vorschauZu(){const pv=$('#pv');pv.hidden=true;$('#pvB').innerHTML='';if(ed.hidden)document.body.classList.remove('noscroll')}
+$('#pvX').onclick=vorschauZu;
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#pv').hidden){vorschauZu();e.stopImmediatePropagation()}},true);
+
 /* ---------- Editor-Rahmen ---------- */
 const ed=$('#ed'),edBody=$('#edBody');
 let E=null; // {col,cur,isNew,dirty,draw,acts,change,onSave,title}
@@ -1278,6 +1301,23 @@ async function handleNeu(t,k,o){
 }
 
 /* ---------- Elektro-Katalog ---------- */
+/* ---------- mm² hinter Kabeln (Lager, Angebot, Rechnung) ---------- */
+const KABEL_T=/^(?:NYM(?:-[JO])?|NYIF-J|NYY-[JO]|NYCWY|NHXMH-J|NHXH-J|H0[57]RN-F|H05RR-F|H05VV-F|H07V-[UKR]|H05V-[UK]|H07Z-K|ÖLFLEX|LiYY|LiYCY|Lautsprecherkabel|Erdungsleitung|Mantelleitung|Stegleitung|Steuerleitung)(?![A-Za-z0-9])/i;
+function mm2(n){
+  if(typeof n!=='string'||!n||/\d\s?mm|mm[²2]/i.test(n)||!KABEL_T.test(n))return n;
+  const r=n.replace(/(\b\d+\s?[xXG]\s?\d+(?:[,.]\d+)?(?:\/\d+(?:[,.]\d+)?)?)(?![\d,.])/,'$1 mm²');   // 3x1,5 · 5G2,5 · 4x10/10
+  if(r!==n)return r;
+  return n.replace(/(\s)(\d+(?:,\d+)?)(?=\s|$)/,'$1$2 mm²');                                          // Einzelader: 1,5 · 16
+}
+function mm2Sync(){
+  if(E)return;                                   // nie unter einem offenen Editor ändern
+  for(const a of Object.values(S.artikel)){const n=mm2(a.name);if(n!==a.name){a.name=n;put('artikel',a)}}
+  for(const d of Object.values(S.dokumente)){
+    if(d.archiv||angGesperrt(d)||!d.positionen)continue;let ch=false;
+    for(const p of d.positionen){if(p.art==='text')continue;const n=mm2(p.bez);if(n!==p.bez){p.bez=n;ch=true}}
+    if(ch)put('dokumente',d);
+  }
+}
 const KAT=(()=>{
   const L=[],add=(g,n,e='Stk',x='')=>L.push({g,n,e,s:(n+' '+g+' '+x).toLowerCase()});
   const M={Hager:{lsB:'MBN',lsC:'MCN',rcd:'CDA',rcdB:'CFB',fils:'ADA',afdd:'ARC',spd:'SPN'},ABB:{lsB:'S201',lsC:'S201',ls3:'S203',rcd2:'F202',rcd:'F204',rcdB:'F204 B',fils:'DS201',afdd:'S-ARC1',spd:'OVR'},Siemens:{lsB:'5SL6',lsC:'5SL6',rcd:'5SV3',rcdB:'5SV3 Typ B',fils:'5SV1',afdd:'5SM6',spd:'5SD7'},Doepke:{lsB:'DLS 6h',lsC:'DLS 6h',rcd2:'DFS 2',rcd:'DFS 4',rcdB:'DFS 4 B',fils:'DFL 6',spd:'DSH'},Eaton:{lsB:'PLS6',lsC:'PLS6',rcd:'FRCmM',rcdB:'FRCmM-B',fils:'FRBm6',afdd:'AFDD+'}};
@@ -1517,7 +1557,7 @@ function edDok(d,typ,extra){
     ${d.baustelleId&&!A?`<button class="sm" data-act="importBs">Offene Regieberichte & Material der Baustelle übernehmen</button>`:''}
     <div id="sumBox" style="margin-top:14px">${sumHtml(d)}</div></div>
     <div class="blk"><h3>Schlusstext</h3><textarea data-k="schluss" rows="3">${esc(d.schluss)}</textarea>${A?'':'<p class="note">{faellig} wird automatisch durch das Fälligkeitsdatum ersetzt.</p>'}</div>
-    <div class="bar">${!A&&d.archiv?`<button class="p" data-act="pdf">⬇ ${/^ZUGFeRD/.test(d.archiv.typ||'')?'ZUGFeRD-Rechnung (Original)':'Original-PDF'} herunterladen</button>${/^ZUGFeRD/.test(d.archiv.typ||'')?'':'<button data-act="erech">⬇ E-Rechnung (ZUGFeRD)</button>'}${d.storniertDurch||d.storno?'':'<button data-act="storno">Stornorechnung erstellen</button>'}`:`<button class="p" data-act="pdf">${A?'PDF herunterladen':'PDF (festschreiben)'}</button>${A?'<button data-act="toRechnung">In Rechnung umwandeln</button>':'<button data-act="erech">E-Rechnung (ZUGFeRD)</button>'}`}<button data-act="copy">Duplizieren</button><span style="flex:1"></span><button class="ghost" data-act="delete" style="color:var(--acc)">Löschen</button></div>`},
+    <div class="bar"><button data-act="vorschau">👁 Vorschau</button>${!A&&d.archiv?`<button class="p" data-act="pdf">⬇ ${/^ZUGFeRD/.test(d.archiv.typ||'')?'ZUGFeRD-Rechnung (Original)':'Original-PDF'} herunterladen</button>${/^ZUGFeRD/.test(d.archiv.typ||'')?'':'<button data-act="erech">⬇ E-Rechnung (ZUGFeRD)</button>'}${d.storniertDurch||d.storno?'':'<button data-act="storno">Stornorechnung erstellen</button>'}`:`<button class="p" data-act="pdf">${A?'PDF herunterladen':'PDF (festschreiben)'}</button>${A?'<button data-act="toRechnung">In Rechnung umwandeln</button>':'<button data-act="erech">E-Rechnung (ZUGFeRD)</button>'}`}<button data-act="copy">Duplizieren</button><span style="flex:1"></span><button class="ghost" data-act="delete" style="color:var(--acc)">Löschen</button></div>`},
    async change(t,k,o){
      if(k==='status'&&o.typ==='angebot'){redraw();return}
      if(k==='kundeId'||k==='baustelleId'){if(await handleNeu(t,k,o))return;if(k==='baustelleId'&&o.baustelleId&&!o.kundeId){o.kundeId=S.baustellen[o.baustelleId]?.kundeId||'';}redraw();return}
@@ -1541,13 +1581,14 @@ function edDok(d,typ,extra){
      addText(){E.cur.positionen.push({id:uid(),art:'text',bez:''});E.dirty=true;redraw()},
      async photo(){const r=await photoMaterial('dok');if(!r||!E)return;for(const m of photoRows(r))E.cur.positionen.push({id:uid(),art:'material',bez:m.bez,artikelId:m.artikelId,menge:m.menge,einheit:m.einheit,ek:m.ek,auf:m.auf,ep:vkOf(m.ek,m.auf)});E.dirty=true;redraw()},
      addEinkauf(){E.cur.positionen.push({id:uid(),art:'material',bez:'',menge:1,einheit:'Stk',ek:0,auf:auf(),ep:0});E.dirty=true;redraw()},
-     async addLager(){const a=await pickArtikel();if(!a)return;E.cur.positionen.push({id:uid(),art:'material',bez:a.name,artikelId:a.id,menge:1,einheit:a.einheit||'Stk',ek:num(a.ek),auf:a.aufschlag||auf(),ep:vkOf(a.ek,a.aufschlag||auf())});E.dirty=true;redraw()},
+     async addLager(){const a=await pickArtikel();if(!a)return;E.cur.positionen.push({id:uid(),art:'material',bez:mm2(a.name),artikelId:a.id,menge:1,einheit:a.einheit||'Stk',ek:num(a.ek),auf:a.aufschlag||auf(),ep:vkOf(a.ek,a.aufschlag||auf())});E.dirty=true;redraw()},
      up(b){const i=+b.dataset.i,p=E.cur.positionen;if(i>0){[p[i-1],p[i]]=[p[i],p[i-1]];E.dirty=true;redraw()}},
      down(b){const i=+b.dataset.i,p=E.cur.positionen;if(i<p.length-1){[p[i+1],p[i]]=[p[i],p[i+1]];E.dirty=true;redraw()}},
      delpos(b){E.cur.positionen.splice(+b.dataset.i,1);E.dirty=true;redraw()},
      async importBs(){const n=collectBaustelle(E.cur.baustelleId,E.cur);if(!n)toast('Keine offenen Regieberichte oder Materialbuchungen auf dieser Baustelle');else{E.dirty=true;redraw();toast(n+' Einträge übernommen – wird beim Speichern als berechnet markiert')}},
      async pdf(){await saveEd(false);if(!A){await rechnungAusgeben(E.cur,false);return}const b=pdfDok(E.cur);if(!b)return;const ok=await saveFile(`${A?'Angebot':'Rechnung'}_${E.cur.nr}${nameK(E.cur.kundeId)?'_'+nameK(E.cur.kundeId).replace(/[^\wÄÖÜäöüß-]+/g,'-'):''}.pdf`,b);
        if(ok&&E&&E.cur.status==='entwurf'){E.cur.status='versendet';E.cur.heruntergeladen=new Date().toISOString();await saveEd(false);redraw();toast('Angebot heruntergeladen – jetzt gesperrt (Status „Versendet“)')}},
+     async vorschau(){await vorschau(E.cur)},
      async erech(){await saveEd(false);await rechnungAusgeben(E.cur,true)},
      async storno(){await stornoRechnung(E.cur)},
      async toRechnung(){await saveEd(false);const d=E.cur;const r=newDok('rechnung',{kundeId:d.kundeId,baustelleId:d.baustelleId,betreff:d.betreff,positionen:structuredClone(d.positionen),bezugId:d.id,skonto:!!d.skonto,skontoProz:d.skontoProz??F().skontoProz,skontoTage:d.skontoTage??F().skontoTage,skontoAufschlag:d.skonto?d.skontoAufschlag!==false:false});d.status='angenommen';await put('dokumente',d);E=null;edDok(null,'rechnung',r);toast('Rechnung aus Angebot erstellt')},
@@ -1745,7 +1786,7 @@ function edArtikel(a){
    ${isNew?'':`<div class="bar"><span class="note">${used} Buchungen</span><span style="flex:1"></span><button class="ghost" data-act="delete" style="color:var(--acc)">Artikel löschen</button></div>`}`},
    change(t,k,o){if(k.startsWith('_bs_')){const l=LAGER()[+k.slice(4)];delete o[k];if(l)bestSet(o,l,num(t.value));return}if(k==='aufschlag'&&t.value.trim()==='')o.aufschlag=null;$('#vkA').textContent=eur(vkOf(o.ek,o.aufschlag||null));const vb=$('#vkB');if(vb)vb.textContent=eur(r2(vkOf(o.ek,o.aufschlag||null)*(1+num(F().mwst)/100)))},
    acts:{async delete(){if(await ask('Artikel löschen?','Bisherige Buchungen bleiben erhalten.',[['Abbrechen',''],['Löschen','ok','a']])!=='ok')return;await del('artikel',E.cur.id);closeEd(true)}},
-   async onSave(a){if(!a.name.trim()){toast('Bitte eine Bezeichnung eingeben');throw new Error('x')}await put('artikel',a)}});
+   async onSave(a){if(!a.name.trim()){toast('Bitte eine Bezeichnung eingeben');throw new Error('x')}a.name=mm2(a.name);await put('artikel',a)}});
 }
 async function importArtikel(){
   const v=await form('Materialliste einfügen',Object.assign([{k:'t',label:'Eine Zeile pro Artikel: Bezeichnung; Einheit; EK-Preis; Bestand; Art.-Nr.',type:'textarea',rows:8,ph:'Kupferrohr 15 mm; m; 6,90; 50; KR15\nPressfitting Bogen 15; Stk; 3,20; 40\nSilikon sanitär weiß; Stk; 7,50; 12'}],{note:'Aus Excel kopierte Spalten (mit Tab getrennt) gehen auch. Gleichnamige Artikel werden aktualisiert.'}),'Importieren');
