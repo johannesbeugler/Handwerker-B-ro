@@ -227,12 +227,19 @@ function parseOcr(text) {
     let mu = [...l.matchAll(new RegExp(/(?:^|\s)(\d{1,5}(?:,\d{1,3})?)\s*(stk|stck|st|stück|stueck|mtr|meter|lfm|m|rolle|rol|ring|pkt|pak|pack|ve|kg|ltr|l|set|kart|btl|ds|paar|pa)\b\.?/.source, 'gi'))].pop() || null;
     if (mu && vorPreis && /\d[a-z]/i.test(mu[0])) mu = null; // „100M“ gehört zur Bezeichnung, die Menge steht vor dem Preis
     if (mu) { menge = num(mu[1]); einheit = UNIT[mu[2].toLowerCase()] || mu[2] }
+    // Spalten „Menge PE Einzelpreis Wert“: Menge und Preiseinheit trennen, Preis ist je PE (Probe: Menge × Preis ÷ PE = Wert)
+    let peOk = null;
+    const pem = l.match(/\s(\d{1,5}(?:,\d{1,3})?)\s+(1|10|100|1000)\s+(-?\d{1,5}(?:\.\d{3})*,\d{2})\s+(-?\d{1,5}(?:\.\d{3})*,\d{2})\s*(?:€|eur)?\s*$/i);
+    if (pem) { const m1 = num(pem[1]), pe = +pem[2], p1 = num(pem[3]), p2 = num(pem[4]); if (m1 > 0 && Math.abs(m1 * p1 / pe - p2) < 0.05 * Math.max(1, Math.abs(p2))) peOk = { menge: m1, ek: p1 / pe, text: pem[0] } }
+    if (peOk) { mu = null; menge = peOk.menge; einheit = '' }
     let mpe = null;
-    if (!mu) { mpe = vorPreis || l.match(/\s(\d{1,4})[\s.](1|10|100)\s+(?=-?\d{1,5}(?:\.\d{3})*,\d{2})/); if (mpe) menge = num(mpe[1]) }
-    if (mu || mpe) { }
+    if (!mu && !peOk) { mpe = vorPreis || l.match(/\s(\d{1,4})[\s.](1|10|100)\s+(?=-?\d{1,5}(?:\.\d{3})*,\d{2})/); if (mpe) menge = num(mpe[1]) }
+    if (mu || mpe || peOk) { }
     else { const lead = l.match(/^(?:\d{1,3}\s+)?(\d{1,4})\s*[x×]?\s+[a-zäöü]/i); if (lead) menge = num(lead[1]) }
     // Bezeichnung: Zahlen am Anfang (Pos., Art.-Nr.) und Preise/Mengen am Ende entfernen
-    let bez = l.replace(SNRX, ' ').replace(/(?<![\d,.])\d{1,5}(?:\.\d{3})*,\d{2}(?![\d,])\s*(?:€|eur)?/gi, ' ');
+    let bez = l.replace(SNRX, ' ');
+    if (peOk) bez = bez.replace(peOk.text, ' ');
+    bez = bez.replace(/(?<![\d,.])\d{1,5}(?:\.\d{3})*,\d{2}(?![\d,])\s*(?:€|eur)?/gi, ' ');
     if (mu) bez = bez.replace(mu[0], ' ');
     if (mpe) bez = bez.replace(mpe[0], ' ');
     bez = bez.replace(/^\s*(?:pos\.?\s*)?\d{1,3}\s+/i, '').replace(/^\s*[\d\-\/]{5,}\s+/, '').replace(/\s[A-Z]?\s?$/, '').replace(/\s+\d{1,4}\s*$/, '').replace(/\s+/g, ' ').trim();
@@ -240,15 +247,17 @@ function parseOcr(text) {
     if (!/[a-zäöü]{2}/i.test(bez) && !(prices.length && pending.length)) continue;
     const artnr = (l.match(/\b(\d{5,})\b/) || [])[1] || '';
     const hit = bestMatch(bez);
-    if (!prices.length && !mu && !mpe && (!hit || !/^\d/.test(l) || menge == null)) { // Textzeile ohne Preis: Fortsetzung oder Anfang der nächsten Bezeichnung
-      if (!/[a-zäöü]{2}/i.test(bez)) continue;
-      if (!pending.length && /^[a-zäöüß(\d]/.test(bez)) anVorige(bez); else pending.push(bez);
+    if (!prices.length && !mu && !mpe && !peOk && (!hit || !/^\d/.test(l) || menge == null)) { // Textzeile ohne Preis: Fortsetzung oder Anfang der nächsten Bezeichnung
+      const fz = l.replace(SNRX, ' ').replace(/\(\s*\)/g, ' ').replace(/\s+/g, ' ').trim(); // wortgetreu: führende Zahlen (z. B. „20 EW-53“, „2504-214“) bleiben
+      if (!/[a-zäöü]{2}/i.test(fz)) continue;
+      if (!pending.length && /^[a-zäöüß(\d]/.test(fz)) anVorige(fz); else pending.push(fz);
       continue }
     // Neue Position: offene Zeilen davor gehören zu ihr, wenn ihre eigene Bezeichnung fehlt oder klein/mit Klammer beginnt
     if (pending.length) { if (!bez || /^[a-zäöüß(]/.test(bez)) { bez = (pending.join(' ') + ' ' + bez).trim(); pending = [] } else pendingAnVorige() }
     if (menge == null) menge = 1;
     let ek = null;
-    if (prices.length >= 2) {
+    if (peOk) ek = peOk.ek;
+    else if (prices.length >= 2) {
       const [p1, p2] = prices.slice(-2);
       if (Math.abs(p1 * menge - p2) < 0.05 * Math.max(1, p2)) ek = p1;
       else if (Math.abs(p1 * menge / 100 - p2) < 0.05 * Math.max(1, p2)) ek = p1 / 100;
@@ -256,7 +265,7 @@ function parseOcr(text) {
     } else if (prices.length === 1 && (menge === 1 || mpe)) ek = prices[0] / menge; // eine Spalte = Gesamtpreis der Position
     if (ek != null && brutto) ek = ek / 1.19;
     if (prices.length && prices.every(p => p === 0)) { out.push({ _raw: true, _weg: true, bez: '' }); continue } // Gratisposition (0,00 €) weglassen
-    out.push({ artnr, typ: tym ? tym[1] : '', seriennr: snm ? snm[1] : '', bez, _raw: true, menge, einheit: einheit || hit?.e || 'Stk', ek: ek == null ? null : Math.round(ek * 1000) / 1000, artikelId: hit?.lager ? hit.id : null });
+    out.push({ artnr, typ: tym ? tym[1] : '', seriennr: snm ? snm[1] : '', bez, _raw: true, menge, einheit: einheit || hit?.e || 'Stk', ek: ek == null ? null : Math.round(ek * 10000) / 10000, artikelId: hit?.lager ? hit.id : null });
   }
   pendingAnVorige();
   for (let i = out.length - 1; i >= 0; i--) { if (out[i]._weg) out.splice(i, 1); else delete out[i]._raw }

@@ -1370,7 +1370,7 @@ const KAT=(()=>{
   }
   for(const t of ['Finder Koppelrelais 1W 6A 24V (38.51)','Finder Koppelrelais 1W 6A 230V (38.51)','Finder Installationsrelais 22.32 2S 25A','Finder Zeitrelais 80.01 multifunktion','Finder Stromstoßschalter 26.01 1S'])add('Relais & Zeitrelais',t,'Stk','relais koppelrelais finder');
   // Kabel & Leitungen
-  const C=(t,list,x)=>{for(const q of list)add('Kabel & Leitungen',`${t} ${q}`,'m',x)};
+  const C=(t,list,x,u=true)=>{for(const q of list){const m=String(q).match(/^(\S+)(.*)$/);const n=u&&!/mm/.test(q)?`${t} ${m[1]} mm²${m[2]}`:`${t} ${q}`;add('Kabel & Leitungen',n,'m',(x||'')+(u?' mm2':''))}};
   C('NYM-J',['3x1,5','3x2,5','4x1,5','4x2,5','5x1,5','5x2,5','5x4','5x6','5x10','5x16','5x25','7x1,5'],'mantelleitung stegleitung nym');
   C('NYM-O',['2x1,5','2x2,5'],'mantelleitung');
   C('NYIF-J (Stegleitung)',['3x1,5','3x2,5','5x1,5'],'stegleitung');
@@ -1388,11 +1388,11 @@ const KAT=(()=>{
   C('ÖLFLEX Steuerleitung',['3G1,5','5G1,5','7G1,5','12G1,5','5G2,5'],'lapp steuerleitung');
   C('LiYY',['2x0,25','4x0,25','8x0,25','2x0,5','4x0,5'],'steuerleitung');
   C('LiYCY (geschirmt)',['2x0,25','4x0,25','2x0,5','4x0,5'],'steuerleitung');
-  C('J-Y(St)Y',['2x2x0,6','2x2x0,8','4x2x0,6','4x2x0,8','10x2x0,8'],'fernmeldekabel telefon');
-  C('Datenkabel',['Cat.7 S/FTP Verlegekabel','Cat.7 S/FTP Duplex Verlegekabel 2x(4x2xAWG23/1)','Cat.7 S/FTP Duplex Verlegekabel halogenfrei LSOH 2x(4x2xAWG23/1)','Cat.7a S/FTP Duplex Verlegekabel 1500 MHz 2x(4x2xAWG22/1)','Cat.6a S/FTP Verlegekabel','Cat.6a S/FTP Duplex Verlegekabel','Cat.6 Patchkabel'],'netzwerk lan duplex doppel cat7 cat 7 datenleitung');
-  C('Koaxialkabel',['SAT 120dB','SAT 135dB'],'koax antenne');
+  C('J-Y(St)Y',['2x2x0,6','2x2x0,8','4x2x0,6','4x2x0,8','10x2x0,8'],'fernmeldekabel telefon',false);
+  C('Datenkabel',['Cat.7 S/FTP Verlegekabel','Cat.7 S/FTP Duplex Verlegekabel 2x(4x2xAWG23/1)','Cat.7 S/FTP Duplex Verlegekabel halogenfrei LSOH 2x(4x2xAWG23/1)','Cat.7a S/FTP Duplex Verlegekabel 1500 MHz 2x(4x2xAWG22/1)','Cat.6a S/FTP Verlegekabel','Cat.6a S/FTP Duplex Verlegekabel','Cat.6 Patchkabel'],'netzwerk lan duplex doppel cat7 cat 7 datenleitung',false);
+  C('Koaxialkabel',['SAT 120dB','SAT 135dB'],'koax antenne',false);
   C('Solarkabel H1Z2Z2-K',['4mm² schwarz','4mm² rot','6mm² schwarz','6mm² rot'],'pv photovoltaik');
-  C('Klingeldraht YR',['2x0,8','4x0,8'],'klingel');
+  C('Klingeldraht YR',['2x0,8','4x0,8'],'klingel',false);
   C('Lautsprecherkabel',['2x1,5','2x2,5'],'');
   C('Erdungsleitung H07V-K grün-gelb',['16','25','35'],'pe potentialausgleich');
   // SLS / SHU – selektive Hauptleitungsschutzschalter
@@ -1647,8 +1647,8 @@ async function photoMaterial(mode){
 Antworte nur mit JSON in genau diesem Format:
 {"lieferant":"Name oder leer","datum":"YYYY-MM-DD oder null","positionen":[{"artnr":"Artikelnummer oder leer","bez":"Artikelbezeichnung 1:1 wie gedruckt","typ":"genaue Typ-/Modellbezeichnung oder leer","seriennr":"Seriennummer(n) oder leer","menge":Zahl,"einheit":"Stk, m, kg, l, Pkt, Rolle …","ek":Einzelpreis netto pro Einheit als Zahl oder null,"artikelId":"ID aus der Lagerliste oder null"}]}
 Regeln:
-- ek ist der Einkaufspreis netto (ohne MwSt.) pro Einheit nach Rabatt. Steht nur ein Gesamtpreis da, durch die Menge teilen. Sind die Preise brutto (z. B. Kassenbon aus dem Baumarkt), durch 1,19 teilen. Preise pro 100 Stück oder pro 100 m auf eine Einheit umrechnen.
-- bez: die Artikelbezeichnung EINS ZU EINS, Zeichen für Zeichen, genau so wie sie in der Spalte „Name“/„Bezeichnung“/„Artikel-Bezeichnung“ gedruckt ist – mit Hersteller-Kürzel (z. B. „BUSC“, „LEGR“, „ELTA“, „FRAE“), Groß-/Kleinschreibung, Bindestrichen, Schrägstrichen und der Hersteller-Nummer in Klammern. NICHTS ausschreiben, übersetzen, umstellen, kürzen, ergänzen oder korrigieren. Steht die Bezeichnung über zwei oder mehr Zeilen, die Zeilen mit einem Leerzeichen verbinden. Beispiele: „BUSC Steckdose 20 EW-53 ocean grau/blaugrün (2CKA002083A0817)“, „BUSC Steckdoseneinsatz SCHUKO 20 EUC-214 alpinweiß (2CKA002011A1888)“, „FRAE flexibles Isolierrohr FBY-EL-F 25 co2ntrol schwarz (26212025)“, „ELTA Drehstromzähler elektronisch DSZ15D-3x80A MID geeicht 28380015“. Nur die Händler-Nummer aus der eigenen Spalte „Artikelnummer“/„Artikel-Nr.“ (z. B. 105646) gehört NICHT in bez, sondern in artnr. Nicht durch den Namen aus der Lagerliste ersetzen. Nur bei einem Foto vom Material ohne Beleg selbst eine Bezeichnung bilden.
+- ek ist der Einkaufspreis netto (ohne MwSt.) pro Einheit nach Rabatt. Steht nur ein Gesamtpreis da, durch die Menge teilen. Sind die Preise brutto (z. B. Kassenbon aus dem Baumarkt), durch 1,19 teilen. Preise pro 100 Stück oder pro 100 m (Spalte „PE“ = Preiseinheit) auf eine Einheit umrechnen; menge ist die Spalte „Menge“, nicht die PE.
+- bez: die Artikelbezeichnung EINS ZU EINS, Zeichen für Zeichen, genau so wie sie in der Spalte „Name“/„Bezeichnung“/„Artikel-Bezeichnung“ gedruckt ist – mit Hersteller-Kürzel (z. B. „BUSC“, „LEGR“, „ELTA“, „FRAE“), Groß-/Kleinschreibung, Bindestrichen, Schrägstrichen und der Hersteller-Nummer am Ende – mit Klammern nur, wenn sie auf dem Beleg wirklich in Klammern stehen, sonst OHNE Klammern. Führende Zahlen und Codes in der Bezeichnung (z. B. „20 EW-53“, „2000/4 US“, „2504-214“) gehören dazu und bleiben stehen. NICHTS ausschreiben, übersetzen, umstellen, kürzen, ergänzen oder korrigieren. Steht die Bezeichnung über zwei oder mehr Zeilen, die Zeilen mit einem Leerzeichen verbinden. Beispiele (so gedruckt, ohne Klammern): „BUSC Steckdose 20 EW-53 ocean grau/blaugrün 2CKA002083A0817“, „BUSC Rahmen 2511-214 Reflex-SI 1fach alpinweiß 2CKA001725A0928“, „BUSC UP-Jalousieschalter 2000/4 US 2CKA001012A1309“, „FRAE flexibles Isolierrohr FBY-EL-F 25 co2ntrol schwarz 26212025“, „ELTA Drehstromzähler elektronisch DSZ15D-3x80A MID geeicht 28380015“. Nur die Händler-Nummer aus der eigenen Spalte „Artikelnummer“/„Artikel-Nr.“ (z. B. 105646) gehört NICHT in bez, sondern in artnr. Nicht durch den Namen aus der Lagerliste ersetzen. Nur bei einem Foto vom Material ohne Beleg selbst eine Bezeichnung bilden.
 - typ: zusätzlich die Typbezeichnung allein (z. B. „EW-53“, „DSZ15D-3x80A MID“) – sie steht ja schon in bez und wird nicht noch einmal angehängt.
 - ek: Steht nur ein Gesamtpreis der Zeile da (Spalte „Gesamt“), durch die Menge teilen (z. B. 50 Stück für 7,68 → 0,1536).
 - Gratis-Positionen mit Preis 0,00 (Werbung, Willkommenspaket, Zugaben) und Hinweiszeilen wie „Lieferschein-Nr.“ weglassen.
