@@ -1464,6 +1464,47 @@ const KAT=(()=>{
   for(const [m,ser] of [['Dehn','DEHNbox / BLITZDUCTOR'],['OBO','TKS / FRD'],['Phoenix Contact','PLUGTRAB / TERMITRAB']])for(const t of ['Telefon / DSL','Netzwerk RJ45 Cat6','SAT / Koax F-Stecker'])add('Überspannungsschutz',`${m} Überspannungsschutz ${t} (${ser})`,'Stk',SPDK+' datenleitung telekommunikation');
   add('Überspannungsschutz','Überspannungsschutz-Steckdosenleiste 6-fach','Stk',SPDK+' typ 3 steckdose');
   add('Überspannungsschutz','Überspannungsschutz-Zwischenstecker','Stk',SPDK+' typ 3 steckdose adapter');
+  // ===== Erweiterung: weitere Schalterprogramme, Klemmen, Abzweigkästen, Verschraubungen =====
+  const UP2={'Gira':['Esprit','ClassiX','F100','S-Color'],'Jung':['A creation','A flow','A plus','A 500','LS design','LS plus','LS zero','CD plus'],'Busch-Jaeger':['Reflex SI Linear','Duro 2000 SI','Duro 2000 SI Linear','carat','solo','dynasty'],'Berker':['S.3','S.7','B.1','B.3','Q.3','Q.7','R.1','R.3','R.classic','K.5','Serie 1930','Palazzo','Arsys'],'Merten':['M-Smart','M-Plan','M-Pure','M-Arc','M-Star','Atelier-M','ARTEC','Antik'],'Siemens':['Delta miro','Delta vita','Delta style','Delta reflex','Delta profil'],'Legrand':['Valena','Valena Life','Valena Allure','Niloé'],'Elso':['Joy','Riva','Scala','Fashion'],'Kopp':['Athenis','Arktis','Europa'],'Peha':['Aura']};
+  {
+    const GU='Unterputz (Schalter & Steckdosen)';
+    // Weitere Schalterprogramme (Hersteller → Serien); Funktionen wie bei den vorhandenen Programmen
+    const UPT2=['Aus-/Wechselschalter mit Kontrolllicht','Serien-Wechselschalter','Taster Wechsler','Tastdimmer LED Einsatz','Schlüsselschalter','Rollladen-Zeitschaltuhr Einsatz','Präsenzmelder Einsatz','Steckdose mit Überspannungsschutz','Steckdose mit Kindersicherung','Telefondose TAE','HDMI-Anschlussdose','Netzwerkdose Cat6a 2x RJ45','Netzwerkdose Cat6 1x RJ45','USB-Ladesteckdose 2-fach USB-A','Taster Rollladen mit Kontrolllicht'];
+    // neue Programme: alle Funktionen; bereits vorhandene Programme: nur die zusätzlichen Funktionen
+    for(const [m,ss] of Object.entries(UP2))for(const se of ss){
+      for(const t of [...UPT,...UPT2])add(GU,`${m} ${se} ${t}`,'Stk','up unterputz schalterprogramm');
+      for(const r of [1,2,3,4,5])add(GU,`${m} ${se} Abdeckrahmen ${r}-fach`,'Stk','up unterputz rahmen');
+    }
+    for(const [m,ss] of Object.entries(UP))for(const se of ss)for(const t of UPT2)add(GU,`${m} ${se} ${t}`,'Stk','up unterputz schalterprogramm');
+    // Aufputz Feuchtraum: weitere Programme
+    for(const [m,se] of Object.entries({'Legrand':'Plexo','Gewiss':'IP44 Aufputz','Kopp':'Nautic'}))for(const t of APT)add('Aufputz (Feuchtraum)',`${m} ${se} ${t}`,'Stk','ap aufputz feuchtraum');
+    // Unterputzdosen weiterer Hersteller
+    for(const m of ['Kopp','Hensel','Wiska'])for(const t of ['Schalterdose UP Ø60 tief 47mm','Geräteverbindungsdose UP Ø60 tief 61mm','Hohlwanddose Ø68 tief 47mm','Hohlwand-Geräteverbindungsdose Ø68','Abzweigdose UP 100x100','Betondose / Deckendose'])add('Unterputz (Dosen)',`${m} ${t}`,'Stk','up unterputz dose');
+    for(const m of ['Kaiser','Spelsberg','OBO']){
+      for(const t of ['Schalterdose UP Ø60 tief 61mm','Hohlwanddose Ø68 tief 61mm winddicht','Hohlwand-Abzweigdose Ø68 mit Klemmen','Mehrfach-Kombination 4-fach UP','Mehrfach-Kombination 5-fach UP','Abzweigdose UP 120x120','Hohlwanddose für Einbauleuchten (feuerhemmend)','Verbindungsdose Rauchmelder UP','Brandschutz-Dose (Brandschutz/Mineralwolle)','Zählerschrank-Anschlussdose'])add('Unterputz (Dosen)',`${m} ${t}`,'Stk','up unterputz dose');
+    }
+    // Abzweigdosen/-kästen Aufputz: weitere Größen und Hersteller
+    const ABZ=['Abzweigdose AP IP54 80x80x40','Abzweigdose AP IP54 100x100x55','Abzweigdose AP IP65 130x130x70','Abzweigdose AP IP65 150x110x70','Abzweigdose AP IP65 190x140x70','Abzweigkasten AP IP65 255x200x80','Abzweigkasten AP IP65 300x250x120','Abzweigkasten AP IP65 mit Klemmen 5x2,5mm²','Abzweigkasten AP IP65 mit Klemmen 5x10mm²','Abzweigkasten AP IP65 mit Klemmen 5x25mm²','Abzweigdose AP rund Ø65 IP20','Abzweigdose AP rund Ø80 IP54','Abzweigdose AP transparent Deckel IP65','Abzweigdose AP mit Membranstopfen IP66','Gehäuse AP IP66 Polycarbonat 150x150x80','Gehäuse AP IP66 Polycarbonat 200x200x100','Gehäuse AP IP66 Polycarbonat 300x300x130','Gehäuse AP IP66 Polycarbonat 380x300x170','Gehäuse AP IP66 Polycarbonat 500x400x200','Membranstopfen / Tüllen Set'];
+    for(const m of ['Spelsberg','Hensel','OBO','Kaiser','Wiska','Gewiss','Legrand','Schneider','Kopp','Rutec'])for(const t of ABZ)add('Aufputz (Dosen & Gehäuse)',`${m} ${t}`,'Stk','ap aufputz abzweigdose abzweigkasten');
+    for(const t of ['T 40','T 60','T 100','T 160','T 250','T 350'])add('Aufputz (Dosen & Gehäuse)',`OBO Abzweigkasten ${t} IP66`,'Stk','ap aufputz abzweigdose abzweigkasten obo t-serie');
+    for(const t of ['Abox 025','Abox 040','Abox SL','TK PC Leergehäuse','TG ABS Leergehäuse','GEOS Gehäuse'])add('Aufputz (Dosen & Gehäuse)',`Spelsberg ${t}`,'Stk','ap aufputz abzweigdose abzweigkasten spelsberg');
+    // Kabelverschraubungen
+    for(const m of ['Lapp SKINTOP ST-M (Polyamid)','Lapp SKINTOP MS-M (Messing)','Wiska ESKA (Polyamid)','OBO V-TEC VM (Polyamid)','Pflitsch blueglobe (Polyamid)'])for(const g of ['M12','M16','M20','M25','M32','M40','M50','M63'])add('Befestigung & Kleinmaterial',`${m} Kabelverschraubung ${g}`,'Stk','kabelverschraubung pg');
+    for(const g of ['M16','M20','M25','M32','M40','M50','M63'])add('Befestigung & Kleinmaterial',`Gegenmutter ${g} Polyamid`,'Stk','kabelverschraubung gegenmutter');
+    // Installationsklemmen / Steckverbinder
+    const KL='Klemmen';
+    for(const t of ['221-613 Hebelklemme 3-Leiter 6mm²','221-615 Hebelklemme 5-Leiter 6mm²','221-500 Befestigungsadapter','222-412 Hebelklemme 2-Leiter','222-413 Hebelklemme 3-Leiter','222-415 Hebelklemme 5-Leiter','2273-206 Verbindungsklemme 6-Leiter','2273-208 Verbindungsklemme 8-Leiter','773-102 Dosenklemme 2-Leiter','773-103 Dosenklemme 3-Leiter','773-104 Dosenklemme 4-Leiter','773-105 Dosenklemme 5-Leiter','773-602 Dosenklemme 2-Leiter 6mm²','773-603 Dosenklemme 3-Leiter 6mm²','773-604 Dosenklemme 4-Leiter 6mm²','773-605 Dosenklemme 5-Leiter 6mm²','Winsta MIDI Installationssteckverbinder 3-polig','Winsta MIDI Installationssteckverbinder 5-polig','Winsta MINI Installationssteckverbinder 3-polig'])add(KL,`Wago ${t}`,'Stk','verbindungsklemme dosenklemme installationsklemme wago');
+    for(const t of ['gesis GST18i3 Stecker 3-polig','gesis GST18i3 Buchse 3-polig','gesis GST18i5 Stecker 5-polig','gesis GST18i5 Buchse 5-polig','gesis RST20i3 Stecker 3-polig','gesis RST20i3 Buchse 3-polig','gesis RST20i5 Stecker 5-polig','gesis RST20i5 Buchse 5-polig','gesis GST18i3 Verteiler 1-auf-2 (T-Stück)','gesis GST18i3 Lüsteranschluss'])add(KL,`Wieland ${t}`,'Stk','installationssteckverbinder steckverbinder wieland gesis');
+    for(const q of ['2,5','4','6','10','16','35'])for(const [k,c] of [['UT','grau'],['PT','grau'],['PT','blau']])if(!(k==='UT'&&c==='blau')&&!(q==='35'&&k==='PT'))add(KL,`Phoenix Contact ${k} ${q} Reihenklemme ${c}`,'Stk','phoenix reihenklemme '+(k==='UT'?'schraubklemme':'push-in'));
+    for(const q of ['2,5','4','6','10','16'])add(KL,`Phoenix Contact PT ${q}-PE Schutzleiterklemme grün-gelb`,'Stk','phoenix reihenklemme pe schutzleiter');
+    for(const q of ['2.5','4','6','10','16','35'])add(KL,`Weidmüller WDU ${q} Reihenklemme beige`,'Stk','weidmüller reihenklemme schraubanschluss');
+    for(const q of ['2.5','4','6','10','16'])add(KL,`Weidmüller WPE ${q} Schutzleiterklemme grün-gelb`,'Stk','weidmüller reihenklemme pe schutzleiter');
+    for(const q of ['2.5','4','6'])add(KL,`Weidmüller A2C ${q} Reihenklemme Push-in`,'Stk','weidmüller reihenklemme push-in');
+    for(const q of ['2.5','4'])add(KL,`Weidmüller ZDU ${q} Reihenklemme Zugfeder`,'Stk','weidmüller reihenklemme zugfeder');
+    for(const t of ['2002-1201 TOPJOB S Durchgangsklemme 2,5mm²','2002-1401 TOPJOB S Durchgangsklemme 4-Leiter 2,5mm²','2004-1201 TOPJOB S Durchgangsklemme 4mm²','2006-1201 TOPJOB S Durchgangsklemme 6mm²','2010-1201 TOPJOB S Durchgangsklemme 10mm²','2016-1201 TOPJOB S Durchgangsklemme 16mm²','2002-1207 TOPJOB S Schutzleiterklemme 2,5mm²','2004-1207 TOPJOB S Schutzleiterklemme 4mm²','2006-1207 TOPJOB S Schutzleiterklemme 6mm²','2010-1207 TOPJOB S Schutzleiterklemme 10mm²'])add(KL,`Wago ${t}`,'Stk','reihenklemme topjob wago');
+  }
+  L.prog=[...Object.entries(UP),...Object.entries(UP2)].flatMap(([m,ss])=>ss.map(se=>m+' '+se));
+  { const seen=new Set();let w=0;for(const x of L){const k=x.n.toLowerCase();if(seen.has(k))continue;seen.add(k);L[w++]=x}L.length=w }
   return L;
 })();
 function katSearch(qq,max=12){
@@ -1513,8 +1554,8 @@ function acPick(i){
 function katView(qq){
   const l=qq.trim().length>=2?katSearch(qq,150).filter(x=>!x.lager):[];
   const groups=[...new Set(KAT.map(k=>k.g))];
-  return `<p class="note">${KAT.length} Elektro-Artikel von Hager, ABB, Siemens, Doepke, Eaton, Gira, Jung, Busch-Jaeger, Berker und mehr: Verteiler, Unterputz, Aufputz, Verdrahtung und die gängigen Kabel und Leitungen. Suche z. B. „ls b16 hager“, „fi 40 typ b“ oder „nym 5x2,5“. Preise trägst du beim Übernehmen ein, weil jeder Großhändler andere Preise hat.</p>
-  ${l.length?`<div class="list">${l.map(x=>`<button class="item" data-katadd="${esc(x.n)}"><span><span class="t">${esc(x.n)}</span><span class="s">${esc(x.g)} · ${esc(x.e)}</span></span><span class="r">+ Ins Lager</span></button>`).join('')}</div>`:`<div class="sub">${groups.map(g=>`<button data-katq="${esc(g)}">${esc(g)}</button>`).join('')}</div>`}`;
+  return `<p class="note">${KAT.length} Elektro-Artikel von Hager, ABB, Siemens, Doepke, Eaton, Gira, Jung, Busch-Jaeger, Berker, Merten, Legrand, Elso, Kopp, Peha, Wago, Phoenix Contact, Weidmüller, Wieland, Spelsberg, Hensel, OBO, Kaiser und mehr: Verteiler, Schalterprogramme, Klemmen, Abzweigkästen, Aufputz, Verdrahtung und die gängigen Kabel und Leitungen. Suche z. B. „jung a creation steckdose“, „wago 221“, „spelsberg abox“, „ls b16 hager“, „fi 40 typ b“ oder „nym 5x2,5“. Preise trägst du beim Übernehmen ein, weil jeder Großhändler andere Preise hat.</p>
+  ${l.length?`<div class="list">${l.map(x=>`<button class="item" data-katadd="${esc(x.n)}"><span><span class="t">${esc(x.n)}</span><span class="s">${esc(x.g)} · ${esc(x.e)}</span></span><span class="r">+ Ins Lager</span></button>`).join('')}</div>`:`<div class="sub">${groups.map(g=>`<button data-katq="${esc(g)}">${esc(g)}</button>`).join('')}</div><details style="margin-top:10px"><summary><b>Schalterprogramme (${(KAT.prog||[]).length})</b></summary><div class="sub" style="margin-top:8px">${(KAT.prog||[]).map(g=>`<button data-katq="${esc(g)}">${esc(g)}</button>`).join('')}</div></details>`}`;
 }
 async function katAdd(n){
   const k=KAT.find(x=>x.n===n);if(!k)return;
