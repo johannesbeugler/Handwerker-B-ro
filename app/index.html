@@ -1488,6 +1488,24 @@ const KAT=(()=>{
     for(const m of ['Spelsberg','Hensel','OBO','Kaiser','Wiska','Gewiss','Legrand','Schneider','Kopp','Rutec'])for(const t of ABZ)add('Aufputz (Dosen & Gehäuse)',`${m} ${t}`,'Stk','ap aufputz abzweigdose abzweigkasten');
     for(const t of ['T 40','T 60','T 100','T 160','T 250','T 350'])add('Aufputz (Dosen & Gehäuse)',`OBO Abzweigkasten ${t} IP66`,'Stk','ap aufputz abzweigdose abzweigkasten obo t-serie');
     for(const t of ['Abox 025','Abox 040','Abox SL','TK PC Leergehäuse','TG ABS Leergehäuse','GEOS Gehäuse'])add('Aufputz (Dosen & Gehäuse)',`Spelsberg ${t}`,'Stk','ap aufputz abzweigdose abzweigkasten spelsberg');
+    // Spelsberg Abox & Abox-i (Abzweigkästen)
+    {const G='Aufputz (Dosen & Gehäuse)',TG='spelsberg abox a-box abzweigkasten abzweigdose aufputz ap ';
+     const AB=[['025','80x80x52','2,5'],['040','93x93x55','4'],['060','110x110x67','6'],['100','140x140x79','10'],['160','180x180x91','16'],['250','250x200x115','25'],['350','250x250x115','35']];
+     for(const [n,m,q] of AB){
+       add(G,`Spelsberg Abox ${n}-L Abzweigkasten leer IP66 ${m}`,'Stk',TG+'leer grau');
+       add(G,`Spelsberg Abox ${n}-${q}² Abzweigkasten mit Klemmen IP66 ${m}`,'Stk',TG+'klemmen');
+       add(G,`Spelsberg Abox-i ${n}-L Abzweigkasten leer IP65 industrie`,'Stk',TG+'abox-i i-box ibox industrie leer');
+       add(G,`Spelsberg Abox-i ${n}-${q}² Abzweigkasten mit Klemmen IP65 industrie`,'Stk',TG+'abox-i i-box ibox industrie klemmen');
+     }
+     for(const n of ['040','060','100'])add(G,`Spelsberg Abox ${n}-L/W Abzweigkasten weiß`,'Stk',TG+'weiß');
+     for(const n of ['025','060'])add(G,`Spelsberg Abox ${n}-L/SW Abzweigkasten schwarz`,'Stk',TG+'schwarz');
+     for(const n of ['025 AB-L','060 AB-L','100 AB-L','060 AB-6','100 AB-10'])add(G,`Spelsberg Abox ${n} Abzweigkasten IP65`,'Stk',TG+'ab');
+     for(const n of ['025 SL','040 SL','060 SL','100 SL','025 SLK','040 SLK','060 SLK'])add(G,`Spelsberg Abox ${n} Abzweigkasten mit Wago-Klemmen`,'Stk',TG+'sl slk wago schraubenlos');
+     for(const n of ['700','1500','2400'])add(G,`Spelsberg Abox-i ${n} Abzweigkasten IP65 große Querschnitte`,'Stk',TG+'abox-i i-box ibox industrie');
+     add(G,'Spelsberg Abox-i 100-ÜSS Abzweigkasten mit Überspannungsschutz Typ 2+3','Stk',TG+'abox-i i-box ibox überspannungsschutz');
+     for(const n of ['025-L','040-L','060-L','100-L'])add(G,`Spelsberg Abox PRO ${n} Abzweigkasten industrie`,'Stk',TG+'pro industrie');
+     for(const t of ['DMS M16 Doppelmembranstutzen','DMS M20 Doppelmembranstutzen','DMS M25 Doppelmembranstutzen','DMS M32 Doppelmembranstutzen','BST M20 Belüftungsstutzen','RST M20 Rohrstutzen','Plombierset Abox PST 025-100','Normschiene TS15 für Abox 025','Klemmenhalter Abox 025/040 für Wago 221 4²','Klemmstein Abox 025/040 2,5²/4²','Mast-/Rohrbefestigungsset MABF 65-1'])add('Befestigung & Kleinmaterial',`Spelsberg ${t}`,'Stk',TG+'zubehör abox');
+    }
     // Kabelverschraubungen
     for(const m of ['Lapp SKINTOP ST-M (Polyamid)','Lapp SKINTOP MS-M (Messing)','Wiska ESKA (Polyamid)','OBO V-TEC VM (Polyamid)','Pflitsch blueglobe (Polyamid)'])for(const g of ['M12','M16','M20','M25','M32','M40','M50','M63'])add('Befestigung & Kleinmaterial',`${m} Kabelverschraubung ${g}`,'Stk','kabelverschraubung pg');
     for(const g of ['M16','M20','M25','M32','M40','M50','M63'])add('Befestigung & Kleinmaterial',`Gegenmutter ${g} Polyamid`,'Stk','kabelverschraubung gegenmutter');
