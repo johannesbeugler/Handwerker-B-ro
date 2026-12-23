@@ -99,6 +99,7 @@ shell = ['./', './index.html', './offline.js', './firebase.js', './firebase-conf
 h = hashlib.sha256()
 for p in shell[1:]:
     h.update(open(os.path.join(out_dir, p[2:]), 'rb').read())
+h.update(open(os.path.join(here, 'sw.js'), 'rb').read())  # Änderungen am Service Worker ändern auch die Version
 sw = open(os.path.join(here, 'sw.js'), encoding='utf-8').read()
 sw = sw.replace('__VERSION__', h.hexdigest()[:10]).replace('__SHELL__', json.dumps(shell))
 open(os.path.join(out_dir, 'sw.js'), 'w', encoding='utf-8').write(sw)

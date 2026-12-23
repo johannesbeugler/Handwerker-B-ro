@@ -1,9 +1,14 @@
 /* Handwerker-Büro – Service Worker: macht die App offline nutzbar */
-const VERSION = '61dd5b70e7';
+const VERSION = '5e99d23e4b';
 const CACHE = 'hwbuero-' + VERSION;
 const SHELL = ["./", "./index.html", "./offline.js", "./firebase.js", "./firebase-config.js", "./lib/firebase.min.js", "./manifest.webmanifest", "./lib/jspdf.umd.min.js", "./lib/jspdf.plugin.autotable.min.js", "./lib/pdf-lib.min.js", "./lib/anthropic.min.js", "./fonts/LibreFranklin-Regular.ttf", "./fonts/LibreFranklin-Bold.ttf", "./icons/icon-192.png", "./icons/icon-512.png", "./icons/apple-touch-icon.png", "./lib/pdfjs/pdf.min.mjs", "./lib/pdfjs/pdf.worker.min.mjs"];
 self.addEventListener('install', e => {
-  e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));
+  // Dateien am Browser-Zwischenspeicher vorbei holen, sonst kann die neue Version mit alten Dateien gefüllt werden
+  e.waitUntil(caches.open(CACHE).then(c => Promise.all(SHELL.map(async u => {
+    const r = await fetch(new Request(u, { cache: 'reload' }));
+    if (!r.ok) throw new Error('Laden fehlgeschlagen: ' + u);
+    await c.put(u, r);
+  }))).then(() => self.skipWaiting()));
 });
 self.addEventListener('activate', e => {
   e.waitUntil((async () => {

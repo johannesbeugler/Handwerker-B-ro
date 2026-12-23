@@ -3,7 +3,12 @@ const VERSION = '__VERSION__';
 const CACHE = 'hwbuero-' + VERSION;
 const SHELL = __SHELL__;
 self.addEventListener('install', e => {
-  e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));
+  // Dateien am Browser-Zwischenspeicher vorbei holen, sonst kann die neue Version mit alten Dateien gefüllt werden
+  e.waitUntil(caches.open(CACHE).then(c => Promise.all(SHELL.map(async u => {
+    const r = await fetch(new Request(u, { cache: 'reload' }));
+    if (!r.ok) throw new Error('Laden fehlgeschlagen: ' + u);
+    await c.put(u, r);
+  }))).then(() => self.skipWaiting()));
 });
 self.addEventListener('activate', e => {
   e.waitUntil((async () => {
