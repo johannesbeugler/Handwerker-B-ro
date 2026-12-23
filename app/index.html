@@ -1587,7 +1587,7 @@ function katSearch(qq,max=12){
   const toks=t.split(' ').map(x=>x.replace(/\./g,','));const out=[];
   for(const a of all('artikel')){const s=((a.name||'')+' '+(a.farbe||'')+' '+(a.nr||'')).toLowerCase();if(toks.every(k=>s.includes(k)))out.push({n:a.name+(a.farbe?' '+a.farbe:''),base:a.name,e:a.einheit,id:a.id,ek:num(a.ek),lager:true});if(out.length>=max)return out}
   const names=new Set(out.map(o=>(o.base||o.n).toLowerCase()));
-  for(const k of KAT){if(toks.every(x=>k.s.includes(x))&&!names.has(k.n.toLowerCase())){out.push({n:k.n,e:k.e,g:k.g});if(out.length>=max)break}}
+  for(const k of KAT){if(toks.every(x=>k.s.includes(x))&&(!names.has(k.n.toLowerCase())||FARB_GRP.includes(k.g))){out.push({n:k.n,e:k.e,g:k.g});if(out.length>=max)break}}
   return out;
 }
 /* Vorschlagsliste beim Tippen */
@@ -1622,7 +1622,7 @@ function acPick(i){
     const box=t.closest('.pos');box.outerHTML=posHtml(p,idx);$('#sumBox').innerHTML=sumHtml(E.cur);
     $(`[data-pos="${idx}"] [data-k="${x.lager?'menge':'ek'}"]`,edBody)?.focus();
   }else if(t.dataset.k==='name'){
-    if(x.lager){toast('Diesen Artikel gibt es schon im Lager');closeEd(true).then(()=>edArtikel(S.artikel[x.id]));return}
+    if(x.lager){const a=S.artikel[x.id];if(E.isNew&&FARB_NAME.test(a.name||'')){Object.assign(E.cur,{name:a.name,nr:a.nr||'',einheit:a.einheit,ek:num(a.ek),aufschlag:a.aufschlag??null,farbe:''});toast('Wie vorhandener Artikel – jetzt andere Farbe wählen');redraw();return}toast('Diesen Artikel gibt es schon im Lager');closeEd(true).then(()=>edArtikel(a));return}
     E.cur.name=x.n;E.cur.einheit=x.e;redraw();$('[data-k="ek"]',edBody)?.focus();
   }
 }
@@ -1643,6 +1643,8 @@ async function katAdd(n){
   const v=await form('Ins Lager übernehmen',[{k:'name',label:'Bezeichnung',v:k.n},...(mitFarbe?[{k:'farbe',label:'Farbe wählen',type:'select',opts:[['','– ohne Farbe –'],...farbenFuer(k.n).map(c=>[c,c])],v:''},{k:'farbe2',label:'oder andere Farbe eintippen',ph:'z. B. anthrazit matt'}]:[]),{k:'nr',label:'Artikel-Nr. (optional)'},{k:'einheit',label:'Einheit',v:k.e},{k:'ek',label:'EK € netto pro Einheit',dec:1},{k:'auf',label:'Aufschlag % (Standard, änderbar)',v:fmt(auf()),dec:1},{k:'bestand',label:'Bestand',v:'0',dec:1},...(LAGER().length>1?[{k:'lager',label:'In Lager',type:'select',opts:LAGER().map(l=>[l,l]),v:aktLager()}]:[])],'Übernehmen');
   if(!v||!v.name.trim())return;
   const nm=v.name.trim();const fb=((v.farbe2||'').trim()||(v.farbe||'').trim());
+  const dup=all('artikel').find(x=>(x.name||'').toLowerCase()===nm.toLowerCase()&&(x.farbe||'').toLowerCase()===fb.toLowerCase());
+  if(dup){toast('Gibt es schon im Lager'+(fb?' in '+fb:'')+' – hier Bestand ändern');edArtikel(dup);return}
   const lg=v.lager||aktLager();const a={id:uid(),nr:v.nr,name:nm,farbe:fb,einheit:v.einheit||k.e,ek:num(v.ek),bestand:0,min:0,aufschlag:(String(v.auf??'').trim()===''||num(v.auf)===num(auf()))?null:num(v.auf)};bestSet(a,lg,num(v.bestand));await put('artikel',a);
   if(num(v.bestand))await put('buchungen',{id:uid(),typ:'eingang',quelle:'lager',lager:lg,datum:today(),baustelleId:'',artikelId:a.id,name:a.name,menge:num(v.bestand),einheit:a.einheit,ek:a.ek,auf:auf()});
   toast(a.name+(a.farbe?' '+a.farbe:'')+' ist jetzt im Lager');render();
