@@ -1537,6 +1537,47 @@ const KAT=(()=>{
     for(const t of ['Access Point (Zentrale)','Schaltaktor Unterputz 1-fach','Schaltaktor Unterputz 2-fach','Schalt-Mess-Aktor Hutschiene','Jalousieaktor Unterputz','Dimmaktor Unterputz','Wandthermostat','Heizkörperthermostat evo','Fußbodenheizungsaktor 6-fach','Fenster- und Türkontakt','Rauchwarnmelder','Bewegungsmelder innen','Wandtaster 2-fach','Wandtaster 4-fach','Schaltaktor Steckdose'])add(SH,`Homematic IP ${t}`,'Stk','homematic ip eq-3 smarthome');
     for(const t of ['System Access Point','Schaltaktor REG 4-fach','Schaltaktor REG 8-fach','Schaltaktor UP 1-fach','Jalousieaktor REG 4-fach','Jalousieaktor UP 1-fach','Dimmaktor REG 4-fach','Dimmaktor UP 1-fach','Raumtemperaturregler','Bewegungsmelder / Präsenzmelder','Wippe / Sensor 2-fach','Netzteil REG 640 mA','Wetterstation'])add(SH,`Busch-Jaeger free@home ${t}`,'Stk','free@home freeathome busch smarthome');
   }
+  // ===== Erweiterung 3: Kathrein, CEE, Eltako, Hauptleitungsabzweigklemmen, Schellen =====
+  {
+    // Kathrein Antennendosen und SAT-Zubehör
+    for(const t of ['Antennendose Stichdose (Einzelanschluss) TV/R/SAT 1-Loch','Antennendose Durchgangsdose 8 dB TV/R/SAT','Antennendose Durchgangsdose 14 dB TV/R/SAT','Antennendose Enddose TV/R/SAT','Antennendose Einzelteilnehmerdose 2 Ausgänge (TV + R)','SAT-Dose 1 Ausgang UP (Einzelanschluss)','SAT-Dose 2 Ausgänge UP (Twin)','SAT-Dose 4 Ausgänge UP (Quattro)','Multimediadose TV/R/SAT + Netzwerk','Antennendose Aufputz TV/R/SAT','Antennendose Durchgangsdose Aufputz','Antennendose für Schalterprogramm 55er Zentralplatte (Stich)','Antennendose für Schalterprogramm 55er Zentralplatte (Durchgang)','Antennendose Unicable-tauglich 1 Ausgang'])add('Antenne & SAT',`Kathrein ${t}`,'Stk','antennendose antenne sat tv kathrein esd ead ebx');
+    for(const t of ['Multischalter 5/8','Multischalter 5/12','Multischalter 5/16','Multischalter 9/8 Kaskade','Quattro-LNB','Universal Twin-LNB','Unicable-LNB','F-Stecker 7mm','F-Stecker Kompression 7mm','F-Quetschstecker','Abschlusswiderstand F 75 Ohm','Verteiler 2-fach F','Verteiler 4-fach F','Abzweiger 2-fach','Antennenverstärker','Erdungsblock SAT','Überspannungsschutz Koax F'])add('Antenne & SAT',`Kathrein ${t}`,'Stk','antenne sat tv kathrein');
+    // CEE-Stecker/-Kupplungen bis 32 A
+    for(const m of ['Mennekes','PCE','Walther','']){
+      const P=m?m+' ':'';
+      for(const [a,p,u,f] of [[16,3,'230V','blau'],[16,5,'400V','rot'],[32,3,'230V','blau'],[32,5,'400V','rot'],[16,4,'400V','rot'],[32,4,'400V','rot']])for(const [typ,ip] of [['Kupplung','IP44'],['Kupplung','IP67'],['Stecker','IP44'],['Stecker','IP67']])add('CEE (Kraftstrom)',`${P}CEE-${typ} ${a}A ${p}-polig ${u} ${ip} ${f}`,'Stk','cee kraftstrom '+typ.toLowerCase()+' kupplung stecker');
+      add('CEE (Kraftstrom)',`${P}CEE-Phasenwender-Stecker 16A 5-polig 400V IP44`,'Stk','cee phasenwender drehfeld');
+      add('CEE (Kraftstrom)',`${P}CEE-Phasenwender-Stecker 32A 5-polig 400V IP44`,'Stk','cee phasenwender drehfeld');
+      for(const [a,p] of [[16,3],[16,5],[32,5]])add('CEE (Kraftstrom)',`${P}CEE-Wandsteckdose ${a}A ${p}-polig IP44`,'Stk','cee wandsteckdose aufputz');
+      for(const [a,p] of [[16,5],[32,5]])add('CEE (Kraftstrom)',`${P}CEE-Gerätesteckdose (Einbau) ${a}A ${p}-polig IP44`,'Stk','cee einbau');
+    }
+    for(const t of ['CEE-Adapter Schuko-Stecker auf CEE-Kupplung 16A 3-polig','CEE-Adapter CEE-Stecker 16A auf Schuko-Kupplung','CEE-Adapter CEE-Stecker 32A auf CEE-Kupplung 16A 5-polig','CEE-Verlängerung 16A 5-polig 400V 10m H07RN-F 5G2,5','CEE-Verlängerung 32A 5-polig 400V 10m H07RN-F 5G6','CEE-Verteiler mobil 16A 5-polig 3x Schuko'])add('CEE (Kraftstrom)',t,'Stk','cee adapter');
+    // Eltako: S12/R12 in allen Steuerspannungen, Funk REG
+    const EG='Eltako (Relais, Stromstoß, Treppenlicht)';
+    for(const sp of ['8V','12V','24V','230V']){
+      add(EG,`Eltako Stromstoßschalter 1S 16A REG, Steuerspannung ${sp} (S12-100-${sp})`,'Stk','eltako stromstoßschalter s12-100-'+sp.toLowerCase());
+      add(EG,`Eltako Stromstoßschalter 1S+1Ö 16A REG, Steuerspannung ${sp} (S12-110-${sp})`,'Stk','eltako stromstoßschalter s12-110-'+sp.toLowerCase());
+      add(EG,`Eltako Stromstoßschalter 2S 16A REG, Steuerspannung ${sp} (S12-200-${sp})`,'Stk','eltako stromstoßschalter s12-200-'+sp.toLowerCase());
+      add(EG,`Eltako Schaltrelais 1S 16A REG, Steuerspannung ${sp} (R12-100-${sp})`,'Stk','eltako schaltrelais r12-100-'+sp.toLowerCase());
+      add(EG,`Eltako Schaltrelais 1S+1Ö 16A REG, Steuerspannung ${sp} (R12-110-${sp})`,'Stk','eltako schaltrelais r12-110-'+sp.toLowerCase());
+      add(EG,`Eltako Schaltrelais 2S 16A REG, Steuerspannung ${sp} (R12-200-${sp})`,'Stk','eltako schaltrelais r12-200-'+sp.toLowerCase());
+    }
+    for(const [n,c] of [['Funk-Antennenmodul REG','FAM14'],['Funk-Aktor 2 Kanal REG','FSR14-2x'],['Funk-Aktor 4 Kanal REG','FSR14-4x'],['Funk-Jalousieaktor REG','FSB14'],['Funk-Universaldimmer REG','FUD14'],['Funk-Gateway USB REG','FGW14-USB'],['Funk-Netzteil REG','FSNT14']])add(EG,`Eltako ${n} (${c})`,'Stk','eltako funk '+c.toLowerCase());
+    // Hauptleitungsabzweigklemmen (HLAK)
+    const HK='Hauptleitungsabzweigklemmen';
+    for(const m of ['Pollmann','Kleinhuis','Hager']){
+      for(const p of [4,5])for(const q of [25,35,50,70,95])add(HK,`${m} Hauptleitungsabzweigklemme (HLAK) ${p}-polig ${q}mm²`,'Stk','hlak hak hauptabzweigklemme hauptleitungsabzweig');
+      for(const t of ['Hauptleitungsabzweigklemme (HLAK) 5-polig 35mm² Cu/Al mit Berührungsschutz','Hauptleitungsabzweigklemme (HLAK) 5-polig 50mm² Cu/Al mit Berührungsschutz','HLAK Abdeckhaube / Berührungsschutz','HLAK Befestigungsplatte','HLAK-Abzweigklemme 1-polig PEN 35mm²'])add(HK,`${m} ${t}`,'Stk','hlak hak hauptabzweigklemme');
+    }
+    // Nagelschellen / Kabelschellen für Holz
+    const NS='Aufputz (Befestigung)';
+    for(const d of ['4-7','5-8','7-11','8-12','10-14','11-15','14-18','18-22'])add(NS,`Nagelschelle Kunststoff ${d}mm für Holz`,'Stk','nagelschelle kabelschelle holz nagel');
+    for(const d of ['7-11','11-15'])add(NS,`Nagelschelle doppelt (2 Leitungen) ${d}mm für Holz`,'Stk','nagelschelle doppel kabelschelle holz');
+    for(const d of ['5-8','8-12','10-14'])add(NS,`Kabelschelle mit Holzschraube ${d}mm`,'Stk','kabelschelle schraube holz');
+    for(const d of ['6','8','10','12','14'])add(NS,`Kabel-Tackerklammer rund ${d}mm für Holz (100 Stk)`,'Stk','tackerklammer kabeltacker holz');
+    for(const d of ['7-11','11-15','14-18'])add(NS,`Schlagschelle mit Stahlnagel ${d}mm für Mauerwerk/Beton`,'Stk','schlagschelle nagelschelle beton');
+    for(const d of ['7-11','11-15'])add(NS,`Nagelschelle Kunststoff ${d}mm für Holz (100 Stk)`,'Stk','nagelschelle holz packung');
+  }
   L.prog=[...Object.entries(UP),...Object.entries(UP2)].flatMap(([m,ss])=>ss.map(se=>m+' '+se));
   { const seen=new Set();let w=0;for(const x of L){const k=x.n.toLowerCase();if(seen.has(k))continue;seen.add(k);L[w++]=x}L.length=w }
   return L;
@@ -1591,11 +1632,17 @@ function katView(qq){
   return `<p class="note">${KAT.length} Elektro-Artikel von Hager, ABB, Siemens, Doepke, Eaton, Gira, Jung, Busch-Jaeger, Berker, Merten, Legrand, Elso, Kopp, Peha, Wago, Phoenix Contact, Weidmüller, Wieland, Spelsberg, Hensel, OBO, Kaiser und mehr: Verteiler, Schalterprogramme, Klemmen, Abzweigkästen, Aufputz, Verdrahtung, Kabel und Leitungen sowie Smart Home (Loxone, KNX mit MDT, Gira, Jung und mehr, Shelly, Homematic IP). Suche z. B. „loxone miniserver“, „mdt jalousieaktor“, „knx busleitung“, „jung a creation steckdose“, „wago 221“, „spelsberg abox“, „ls b16 hager“, „fi 40 typ b“ oder „nym 5x2,5“. Preise trägst du beim Übernehmen ein, weil jeder Großhändler andere Preise hat.</p>
   ${l.length?`<div class="list">${l.map(x=>`<button class="item" data-katadd="${esc(x.n)}"><span><span class="t">${esc(x.n)}</span><span class="s">${esc(x.g)} · ${esc(x.e)}</span></span><span class="r">+ Ins Lager</span></button>`).join('')}</div>`:`<div class="sub">${groups.map(g=>`<button data-katq="${esc(g)}">${esc(g)}</button>`).join('')}</div><details style="margin-top:10px"><summary><b>Schalterprogramme (${(KAT.prog||[]).length})</b></summary><div class="sub" style="margin-top:8px">${(KAT.prog||[]).map(g=>`<button data-katq="${esc(g)}">${esc(g)}</button>`).join('')}</div></details>`}`;
 }
+const FARB_STD=['alpinweiß','reinweiß glänzend','reinweiß matt','cremeweiß','elfenbein','anthrazit','schwarz matt','schwarz glänzend','Aluminium','Edelstahl','Glas weiß','Glas schwarz','Bronze','Champagner'];
+const FARBEN={'Busch-Jaeger':['alpinweiß','studioweiß','elfenbein','anthrazit','schwarz matt','Aluminiumsilber','Edelstahl','Champagner','Bronze','Glas weiß','Glas schwarz'],'Gira':['reinweiß glänzend','reinweiß seidenmatt','cremeweiß glänzend','anthrazit','schwarz matt','Farbaluminium','Edelstahl','Glas weiß','Glas schwarz'],'Jung':['alpinweiß','weiß','cremeweiß','anthrazit','schwarz matt','Aluminium','Edelstahl','Glas weiß','Glas schwarz','Bronze'],'Berker':['polarweiß glänzend','polarweiß samt','anthrazit','schwarz','Aluminium','Edelstahl','Glas polarweiß','Glas schwarz'],'Merten':['polarweiß glänzend','aktivweiß','anthrazit','schwarz','Aluminium','Edelstahl','Glas weiß','Glas schwarz']};
+const FARB_GRP=['Unterputz (Schalter & Steckdosen)','Schalter & Steckdosen','Aufputz (Feuchtraum)'];
+const farbenFuer=n=>{const m=Object.keys(FARBEN).find(k=>n.startsWith(k+' '));return FARBEN[m]||FARB_STD};
 async function katAdd(n){
   const k=KAT.find(x=>x.n===n);if(!k)return;
-  const v=await form('Ins Lager übernehmen',[{k:'name',label:'Bezeichnung',v:k.n},{k:'nr',label:'Artikel-Nr. (optional)'},{k:'einheit',label:'Einheit',v:k.e},{k:'ek',label:'EK € netto pro Einheit',dec:1},{k:'bestand',label:'Bestand',v:'0',dec:1},...(LAGER().length>1?[{k:'lager',label:'In Lager',type:'select',opts:LAGER().map(l=>[l,l]),v:aktLager()}]:[])],'Übernehmen');
+  const mitFarbe=FARB_GRP.includes(k.g);
+  const v=await form('Ins Lager übernehmen',[{k:'name',label:'Bezeichnung',v:k.n},...(mitFarbe?[{k:'farbe',label:'Farbe wählen',type:'select',opts:[['','– ohne Farbe –'],...farbenFuer(k.n).map(c=>[c,c])],v:''},{k:'farbe2',label:'oder andere Farbe eintippen',ph:'z. B. anthrazit matt'}]:[]),{k:'nr',label:'Artikel-Nr. (optional)'},{k:'einheit',label:'Einheit',v:k.e},{k:'ek',label:'EK € netto pro Einheit',dec:1},{k:'bestand',label:'Bestand',v:'0',dec:1},...(LAGER().length>1?[{k:'lager',label:'In Lager',type:'select',opts:LAGER().map(l=>[l,l]),v:aktLager()}]:[])],'Übernehmen');
   if(!v||!v.name.trim())return;
-  const lg=v.lager||aktLager();const a={id:uid(),nr:v.nr,name:v.name.trim(),einheit:v.einheit||k.e,ek:num(v.ek),bestand:0,min:0,aufschlag:null};bestSet(a,lg,num(v.bestand));await put('artikel',a);
+  let nm=v.name.trim();const fb=((v.farbe2||'').trim()||(v.farbe||'').trim());if(fb&&!nm.toLowerCase().includes(fb.toLowerCase()))nm+=' '+fb;
+  const lg=v.lager||aktLager();const a={id:uid(),nr:v.nr,name:nm,einheit:v.einheit||k.e,ek:num(v.ek),bestand:0,min:0,aufschlag:null};bestSet(a,lg,num(v.bestand));await put('artikel',a);
   if(num(v.bestand))await put('buchungen',{id:uid(),typ:'eingang',quelle:'lager',lager:lg,datum:today(),baustelleId:'',artikelId:a.id,name:a.name,menge:num(v.bestand),einheit:a.einheit,ek:a.ek,auf:auf()});
   toast(a.name+' ist jetzt im Lager');render();
 }
