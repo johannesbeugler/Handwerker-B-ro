@@ -1509,6 +1509,46 @@ const KAT=(()=>{
      for(const n of ['025-L','040-L','060-L','100-L'])add(G,`Spelsberg Abox PRO ${n} Abzweigkasten industrie`,'Stk',TG+'pro industrie');
      for(const t of ['DMS M16 Doppelmembranstutzen','DMS M20 Doppelmembranstutzen','DMS M25 Doppelmembranstutzen','DMS M32 Doppelmembranstutzen','BST M20 Belüftungsstutzen','RST M20 Rohrstutzen','Plombierset Abox PST 025-100','Normschiene TS15 für Abox 025','Klemmenhalter Abox 025/040 für Wago 221 4²','Klemmstein Abox 025/040 2,5²/4²','Mast-/Rohrbefestigungsset MABF 65-1'])add('Befestigung & Kleinmaterial',`Spelsberg ${t}`,'Stk',TG+'zubehör abox');
     }
+    // ABB i-bus KNX, Hager KNX, Eltako Netzüberwachung, Hager Verteiler & Multimedia
+    {const KN='KNX',TA='knx abb i-bus ibus busch-jaeger ',TH='knx hager ';
+     const ab=(t,x='')=>add(KN,`ABB i-bus KNX ${t}`,'Stk',TA+x);
+     for(const n of [2,4,8,12])ab(`Schaltaktor SA/S ${n}.6.2.2, ${n}-fach 6 A REG`,'schaltaktor sa/s');
+     for(const n of [2,4,8,12])ab(`Schaltaktor SA/S ${n}.16.5.2, ${n}-fach 16 A C-Last REG`,'schaltaktor sa/s');
+     for(const n of [4,8,12])ab(`Schaltaktor SA/S ${n}.16.6.2, ${n}-fach 16 A C-Last REG`,'schaltaktor sa/s');
+     for(const t of ['SAH/S 8.6.7.1, 8-fach 6 A','SAH/S 16.6.7.1, 16-fach 6 A','SAH/S 24.6.7.1, 24-fach 6 A','SAH/S 8.10.7.1, 8-fach 10 A','SAH/S 16.10.7.1, 16-fach 10 A'])ab(`Schalt-/Jalousieaktor ${t} REG`,'schalt jalousieaktor sah/s');
+     for(const n of [4,8])ab(`Jalousieaktor JRA/S ${n}.230.2.1, ${n}-fach 230 V REG`,'jalousieaktor rollladen jra/s');
+     for(const t of ['UD/S 2.210.2.1 Dimmaktor 2-fach 210 W','UD/S 4.210.2.1 Dimmaktor 4-fach 210 W','UD/S 2.300.2.1 Dimmaktor 2-fach 300 W'])ab(`${t} REG`,'dimmaktor ud/s');
+     for(const t of ['BE/S 4.20.2.1 Binäreingang 4-fach','BE/S 8.20.2.1 Binäreingang 8-fach','BE/S 16.20.2.1 Binäreingang 16-fach','BE/S 8.230.2.1 Binäreingang 8-fach 230 V'])ab(`${t} REG`,'binäreingang be/s');
+     for(const t of ['SV/S 30.160.1.1 Spannungsversorgung 160 mA','SV/S 30.320.2.1 Spannungsversorgung 320 mA','SV/S 30.640.5.1 Spannungsversorgung 640 mA mit Diagnose'])ab(`${t} REG`,'netzteil spannungsversorgung sv/s');
+     for(const t of ['IPR/S 3.5.1 IP-Router','IP/S 3.5.1 IP-Schnittstelle','USB/S 1.2 USB-Schnittstelle','LM/S 1.2 Logikmodul','DG/S 1.64.1.1 DALI-Gateway','AE/S 4.2.1.2 Analogeingang 4-fach'])ab(`${t} REG`,'router schnittstelle gateway');
+     for(const t of ['Busch-ComfortPanel 9" Touchpanel','Busch-priOn Tastsensor 2-fach','Busch-priOn Tastsensor 4-fach','Busch-Tacto Tastsensor 2-fach','Busch-Tacto Tastsensor 4-fach','Busch-Watchdog Präsenzmelder Decke','Busch-Watchdog Präsenzmelder Wand','Raumtemperaturregler Busch-Triton'])ab(t,'tastsensor präsenzmelder');
+     const hk=(t,x='')=>add(KN,`Hager KNX ${t}`,'Stk',TH+x);
+     for(const t of ['TXA610D Schalt-/Jalousieaktor 10/5-fach easy 16 A C-Last REG','TXA628C Jalousieaktor 8-fach 230 V easy REG','TXM632C Rollladen-/Jalousieaktor 12-fach 230 V easy REG','TYMS620D Schalt-/Jalousieaktor 20/10-fach Secure 16 A C-Last REG','TYMS616D Schalt-/Jalousieaktor 16/8-fach Secure 16 A C-Last REG','Rollladen-/Jalousieaktor 8-fach Secure 230 V REG','TXB692F Schaltaktor 2-fach / Jalousieaktor 1-fach mit 2 Eingängen UP'])hk(t,'aktor schaltaktor jalousie easy secure');
+     for(const t of ['TXA304 Binäreingang 4-fach 230 V REG','TXA306 Binäreingang 6-fach universal REG','TXA310 Binäreingang 10-fach 230 V REG','TYBS702A Binäreingang 2-fach Secure UP'])hk(t,'binäreingang');
+     for(const t of ['TRM693G Funk Schaltaktor 1-fach mit Binäreingang 2-fach UP','TRM694G Funk Schaltaktor potenzialfrei 1-fach mit Binäreingang 2-fach UP','TRM691E Funk Universaldimmer 1-fach mit Binäreingang 2-fach UP','TRM702A Funk Binäreingang 2-fach mit Batterie UP','TRC301B Funk Fensterkontakt mit Batterie weiß'])hk(t,'funk');
+     for(const t of ['TXA100 easy Inbetriebnahme-Tool','Tastsensor 2-fach Komfort mit Beschriftungsfeld weiß','Raumcontroller TFT'])hk(t,'tastsensor inbetriebnahme');
+     const EG='Eltako (Relais, Stromstoß, Treppenlicht)';
+     add(EG,'Eltako Netzüberwachungsrelais NR12-001-3x230V, 1 Wechsler 10A REG mit Drehfeldüberwachung (22001330)','Stk','eltako netzüberwachungsrelais nr12 drehfeld phasenwächter');
+     add(EG,'Eltako Netzüberwachungsrelais NR12-002-3x230V, 2 Wechsler 10A REG mit Drehfeldüberwachung (22002330)','Stk','eltako netzüberwachungsrelais nr12 drehfeld phasenwächter');
+     add(EG,'Eltako Phasenkontrolle P3K12-230V REG (24000899)','Stk','eltako phasenwächter phasenkontrolle p3k12 drehfeld');
+     add(EG,'Eltako Gehäuse für Bedienungsanleitung GBA12','Stk','eltako zubehör gba12');
+     const VG='Verteiler',TV='hager volta verteiler kleinverteiler ';
+     for(const [r,n] of [[1,12],[2,24],[3,36],[4,48],[5,60]]){
+       add(VG,`Hager volta Kleinverteiler Unterputz ${r}-reihig ${n} PLE (VU${n}NC)`,'Stk',TV+'unterputz up');
+       add(VG,`Hager volta Kleinverteiler Aufputz ${r}-reihig ${n} PLE (VA${n}CN)`,'Stk',TV+'aufputz ap');
+       add(VG,`Hager volta Hohlwandverteiler ${r}-reihig ${n} PLE (VH${n}NC)`,'Stk',TV+'hohlwand');
+     }
+     for(const r of [1,2,3,4])add(VG,`Hager volta Aufputz-Verteiler IP65 ${r}-reihig (VE${r}12DN)`,'Stk',TV+'aufputz ap ip65 feuchtraum');
+     for(const t of ['univers Feldverteiler Aufputz','univers Feldverteiler Unterputz','univers Feldverteiler Aufputz mit Multimediafeld (FWB42K1)','univers Patch-Panel 12-fach E-DAT für Hutschiene','volta Plantasche 220x240 mm (VZ407)','volta Montageplatte segmentiert 95x265 mm'])add(VG,`Hager ${t}`,'Stk',TV+'feldverteiler zubehör');
+     const MG='Multimedia-Verteiler',TM='hager volta multimedia verteiler kommunikationsverteiler netzwerk ';
+     for(const [r,n] of [[3,36],[4,48],[5,60]]){
+       add(MG,`Hager volta Multimedia Unterputz ${r}-reihig, geschlitzte Stahlblechtür (VU${n}NW)`,'Stk',TM+'unterputz up');
+       add(MG,`Hager volta Multimedia Hohlwand ${r}-reihig, geschlitzte Stahlblechtür (VH${n}NW)`,'Stk',TM+'hohlwand');
+     }
+     for(const [r,n] of [[3,36],[4,48]])add(MG,`Hager volta Multimedia Aufputz ${r}-reihig, geschlitzte Stahlblechtür (VA${n}NW)`,'Stk',TM+'aufputz ap');
+     for(const [r,n] of [[4,48],[5,60]])add(MG,`Hager volta Multimedia Unterputz ${r}-reihig, geschlitzte Kunststofftür (VU${n}WWH)`,'Stk',TM+'unterputz up kunststofftür');
+     for(const t of ['Hybrid volta Unterputz 24 PLE, 2 Montageplatten, Steckdose, Stahlblechtür (VU602NWH)','Hybrid volta Unterputz 36 PLE, 1 Montageplatte, Steckdose, Stahlblechtür (VU603NWH)','Hybrid volta Unterputz 36 PLE, 1 Montageplatte, Steckdose, Kunststofftür (VU603WWH)','volta Multimedia Komfort Aufputz mit WLAN, Kunststofftür','volta Multimedia Komfort Unterputz mit WLAN, Kunststofftür','volta Multimedia Komfort Hohlwand mit WLAN, Kunststofftür','volta Hybrid Komfort Unterputz mit WLAN, Kunststofftür'])add(MG,`Hager ${t}`,'Stk',TM+'hybrid wlan komfort');
+    }
     // Kabelverschraubungen
     for(const m of ['Lapp SKINTOP ST-M (Polyamid)','Lapp SKINTOP MS-M (Messing)','Wiska ESKA (Polyamid)','OBO V-TEC VM (Polyamid)','Pflitsch blueglobe (Polyamid)'])for(const g of ['M12','M16','M20','M25','M32','M40','M50','M63'])add('Befestigung & Kleinmaterial',`${m} Kabelverschraubung ${g}`,'Stk','kabelverschraubung pg');
     for(const g of ['M16','M20','M25','M32','M40','M50','M63'])add('Befestigung & Kleinmaterial',`Gegenmutter ${g} Polyamid`,'Stk','kabelverschraubung gegenmutter');
