@@ -1123,8 +1123,9 @@ function lagerGruppe(a){
   return 'Sonstiges';
 }
 /* Lager pro Person */
-const LAGER=()=>{const l=KAEUFER().slice(2).map(x=>x[0]);return l.length?l:['Lager']};
-const lagerKurz=n=>String(n||'').split(' ')[0];
+const LAGER_GEM='Gemeinsames Lager';
+const LAGER=()=>{const l=KAEUFER().slice(2).map(x=>x[0]).filter(x=>x!==LAGER_GEM);return l.length?[...l,LAGER_GEM]:['Lager'];};
+const lagerKurz=n=>n==='Gemeinsames Lager'?'Gemeinsam':String(n||'').split(' ')[0];
 function bestMap(a){const L=LAGER();if(a.bestaende&&typeof a.bestaende==='object'){const m={};for(const l of L)m[l]=num(a.bestaende[l]);for(const [k,v] of Object.entries(a.bestaende))if(!(k in m)&&num(v))m[k]=num(v);return m}const m={};L.forEach((l,i)=>m[l]=i?0:num(a.bestand));return m}
 const bestOf=(a,l)=>l?num(bestMap(a)[l]):num(a.bestand);
 function bestSet(a,l,v){const m=bestMap(a);m[l]=r2(num(v));a.bestaende=m;a.bestand=r2(Object.values(m).reduce((x,y)=>x+num(y),0))}
