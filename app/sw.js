@@ -1,5 +1,5 @@
 /* Handwerker-Büro – Service Worker: macht die App offline nutzbar */
-const VERSION = '83bed836b9';
+const VERSION = '7efcc30084';
 const CACHE = 'hwbuero-' + VERSION;
 const SHELL = ["./", "./index.html", "./offline.js", "./firebase.js", "./firebase-config.js", "./lib/firebase.min.js", "./manifest.webmanifest", "./lib/jspdf.umd.min.js", "./lib/jspdf.plugin.autotable.min.js", "./lib/pdf-lib.min.js", "./lib/anthropic.min.js", "./fonts/LibreFranklin-Regular.ttf", "./fonts/LibreFranklin-Bold.ttf", "./icons/icon-192.png", "./icons/icon-512.png", "./icons/apple-touch-icon.png", "./lib/pdfjs/pdf.min.mjs", "./lib/pdfjs/pdf.worker.min.mjs"];
 self.addEventListener('install', e => {

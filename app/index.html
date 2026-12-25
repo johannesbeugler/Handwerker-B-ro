@@ -1579,6 +1579,221 @@ const KAT=(()=>{
      for(const t of ['Keystone-Wanddose EU 1-Port (1309142502KE)','Keystone-Wanddose EU 2-Port (1309152502KE)','Keystone-Wanddose Aufputz 1-Port (1309140002KE)','Keystone-Wanddose Aufputz 2-Port (1309150002KE)','Keystone-Wanddose Aufputz 6-Port (1309190002KE)','Keystone-Aufbaugehäuse reinweiß 3-Port (130861-0302KE)','Keystone-Aufbaugehäuse reinweiß 4-Port (130861-0402KE)','Keystone-Aufbaugehäuse reinweiß 6-Port (130861-0602KE)','Keystone-Aufbaugehäuse reinweiß 8-Port (130861-0802KE)','Keystone-Aufbaugehäuse reinweiß 12-Port (130861-1202KE)','Keystone-Aufbaugehäuse reinweiß 16-Port (130861-1602KE)','Keystone-Aufbaugehäuse reinweiß 24-Port (130861-2402KE)','Keystone Modul IP44 Aufbaugehäuse abschließbar 2-Port (1309460003KI)','Rahmen 86x86 für LJ6C 1-Port (130B20F1LJ6C-E)','Rahmen 86x86 für LJ6C 2-Port (130B20F2LJ6C-E)','Anschlussdose LJ6C abgewinkelt (130B20A1LJ6C-E)','Rahmen 50 mm weiß 2-Port (130B20F125-E)','Rahmen 50 mm weiß 4-Port (130B20F225-E)','Rahmen 50 mm chrom 2-Port (130B20F125CE)','Rahmen 50 mm chrom 4-Port (130B20F225CE)','Anschlussdose 25x50 gerade (130B20S125-E)','Anschlussdose 25x50 abgewinkelt (130B20A125-E)','APL-Verlängerungsbox (130B21D1APL-E)','APL-Verlängerungsbox mit Patchkabel (130B21D1APLP-E)','E-DAT modul APL (130910D1APLKE)'])m(t,'dose anschlussdose netzwerkdose wanddose apl');
      for(const [t,l] of [['GC400 SL23 Cat.6 U/UTP LSHF',[305,500,1000]],['GC600 F1 23 Cat.6A U/FTP',[500,1000]],['GC1000 plus Cat.7 S/FTP',[500,1000]],['GC1000 pro Cat.7 S/FTP',[500,1000]],['GC1500 pro Cat.7A S/FTP',[1000]]])add('Datenkabel',`METZ CONNECT ${t} Verlegekabel (Ring ${l.join('/')} m)`,'m',TM+'verlegekabel installationskabel');
     }
+    // --- Kaiser: Signaldeckel, Dosen alt & neu, Zubehör ---
+    {
+      const KG='Unterputz (Dosen)', kt='kaiser signaldeckel dose ';
+      for(const [n,x] of [
+        ['Kaiser Signaldeckel 1181-60 für Einbauöffnung Ø 60 mm (rot, 50 Stk)','1181-60 signaldeckel rot putzschutz'],
+        ['Kaiser Signaldeckel UP1 1181-65 für Einbauöffnungen Ø 60 mm (50 Stk)','1181-65 signaldeckel up1'],
+        ['Kaiser Signaldeckel 1181-70 für Einbauöffnung Ø 70 mm (25 Stk)','1181-70 signaldeckel'],
+        ['Kaiser Signaldeckel 1281-31 für HaloX Leuchten-/Lautsprechergehäuse','1281-31 halox signaldeckel'],
+        ['Kaiser Signaldeckel 1281-32 für HaloX Leuchten-/Lautsprechergehäuse','1281-32 halox signaldeckel'],
+        ['Kaiser Signaldeckel 1281-33 für HaloX Leuchten-/Lautsprechergehäuse','1281-33 halox signaldeckel'],
+        ['Kaiser Deckel 1159-25 mit bruchsicherer Feder Ø 72 mm','1159-25 deckel feder'],
+        ['Kaiser Deckel 1184-90 Ø 92 mm','1184-90 deckel'],
+        ['Kaiser Putzausgleich-Ring 12 mm Ø 60 (1155-61)','1155-61 putzausgleichring'],
+        ['Kaiser Putzausgleich-Ring 24 mm Ø 60 (1155-62)','1155-62 putzausgleichring'],
+        ['Kaiser Putzausgleich-Ring Hohlwand (9155-61)','9155-61 putzausgleichring hohlwand'],
+        ['Kaiser Abstandstutzen 1159-34','1159-34 abstandstutzen'],
+        ['Kaiser Bohrschablone für Hohlwanddose 1085-99','1085-99 bohrschablone hohlwand'],
+        ['Kaiser Bohrschablone für Normkombinationen 71/91 mm 1190-65','1190-65 bohrschablone kombination'],
+        ['Kaiser Verbindungsstutzen Hohlwand luftdicht 9060-98','9060-98 verbindungsstutzen luftdicht'],
+        ['Kaiser Schalterdose / Gerätedose UP Ø 60 x 46 mm 1055-04 (25 Stk)','1055-04 schalterdose'],
+        ['Kaiser Gerätedose 1055-05 Ø 60 x 46 mm','1055-05 geraetedose abzweigdose'],
+        ['Kaiser Gerätedose 1055-06 Ø 60 x 46 mm','1055-06 geraetedose'],
+        ['Kaiser Gerätedose ECON 10 luftdicht 1055-21 (ohne Geräteschrauben)','1055-21 econ luftdicht dichtmembran'],
+        ['Kaiser Gerätedose ECON 1055-25','1055-25 econ'],
+        ['Kaiser Gerätedose UP1 ECON Fix 1055-26','1055-26 econ fix'],
+        ['Kaiser Gerätedose 1055-41','1055-41 geraetedose'],
+        ['Kaiser Geräte-Verbindungsdose 1055-62 mit Nagelbefestigung','1055-62 nagelbefestigung'],
+        ['Kaiser Gerätedose ohne Verbindungsstutzen 1050-00','1050-00 geraetedose'],
+        ['Kaiser Gerätedose ohne Verbindungsstutzen mit Geräteschrauben 1051-00','1051-00 geraetedose'],
+        ['Kaiser Geräte-Verbindungsdose 1555-04','1555-04 verbindungsdose'],
+        ['Kaiser Geräte-Verbindungsdeckel ECON 15 luftdicht 1555-21','1555-21 econ verbindungsdeckel'],
+        ['Kaiser Gerätedose UP ECON Fix 1555-26','1555-26 econ fix'],
+        ['Kaiser Geräte-Verbindungsdose halogenfrei 1555-88','1555-88 halogenfrei'],
+        ['Kaiser Geräte-Verbindungsdose mit Geräteschrauben 1556-04','1556-04 verbindungsdose'],
+        ['Kaiser Geräte-Verbindungsdose für Nagelbefestigung mit Geräteschrauben 1556-62','1556-62 nagelbefestigung'],
+        ['Kaiser Geräte-Verbindungsdose ohne Verbindungsstutzen mit Geräteschrauben 1551-00','1551-00 verbindungsdose'],
+        ['Kaiser Verbindungsdose 1572-02','1572-02 verbindungsdose'],
+        ['Kaiser Abzweigdose 1172-02 Ø 70 x 36 mm','1172-02 abzweigdose'],
+        ['Kaiser Electronic-Dose Zweikammerdose 1068-02','1068-02 electronic zweikammer'],
+        ['Kaiser Electronic-Dose 1068-05','1068-05 electronic'],
+        ['Kaiser Hohlwand Geräte-Verbindungsdose O-range ECON 64 luftdicht 9264-22','9264-22 orange econ hohlwand luftdicht'],
+        ['Kaiser Hohlwand Geräte-Verbindungsdose O-range ECON Fix 9264-12','9264-12 orange econ fix hohlwand'],
+        ['Kaiser Hohlwand Geräte-Verbindungsdose O-range ECON Fix 9264-72','9264-72 orange econ fix hohlwand'],
+        ['Kaiser Hohlwand Geräte-Anschlussdose O-range ECON Data 9280-22','9280-22 econ data hohlwand'],
+        ['Kaiser Hohlwand Geräte-Anschlussdose O-range ECON Data 9280-78','9280-78 econ data hohlwand'],
+        ['Kaiser Hohlwanddose für Massivholz 9066-12','9066-12 hohlwanddose massivholz'],
+        ['Kaiser Hohlwand Wandleuchten-Anschlussdose 9148-00','9148-00 wandleuchten hohlwand'],
+        ['Kaiser Hohlwand Verbindungsdose halogenfrei 9068-76','9068-76 hohlwand halogenfrei'],
+        ['Kaiser Gerätedose HWD 90 9463-01','9463-01 hwd 90 hohlwand'],
+        ['Kaiser Geräte-Verbindungsdose HWD 90 9464-01','9464-01 hwd 90 hohlwand'],
+        ['Kaiser Electronic-Dose HWD 90 9462-94','9462-94 hwd 90 electronic'],
+        ['Kaiser Prefix Betonbaudose System B1 1211-01 (Wand/Decke)','1211-01 prefix beton baudose'],
+        ['Kaiser Prefix Betonbaudose System B1 1211-02 (Wand/Decke)','1211-02 prefix beton baudose'],
+        ['Kaiser Deckenauslass für KRFG-Rohre Ø 85 x 105 mm 9959','9959 deckenauslass krfg'],
+      ])add(KG,n,'Stk',kt+x);
+    }
+    // --- Fränkische: Elektroinstallationsrohre ---
+    {
+      const FG='Rohr & Kanal', ft='fränkische fraenkische leerrohr wellrohr elektroinstallationsrohr ';
+      const SZ=[16,20,25,32,40,50,63];
+      for(const d of SZ)for(const r of [25,50])add(FG,`Fränkische FFKuS-EM-F Highspeed M${d} grau (Ring ${r} m, 750 N)`,'m',ft+'ffkus-em-f highspeed 33412 mittel panzerrohr');
+      for(const d of [20,25,32,40,63])add(FG,`Fränkische FFKuS-EM-F Highspeed M${d} grün (Ring 25 m, 750 N)`,'m',ft+'ffkus-em-f highspeed 33412 gruen');
+      for(const d of SZ)add(FG,`Fränkische FFKuS-EM-F-105 co2ntrol M${d} (CO2-reduziert, 750 N)`,'m',ft+'ffkus-em-f-105 co2ntrol 33532');
+      for(const d of SZ)for(const r of [50,100])add(FG,`Fränkische FBY-EL-F M${d} schwarz (Ring ${r} m, 320 N)`,'m',ft+'fby-el-f 23322 leicht schwarz');
+      for(const d of SZ)add(FG,`Fränkische FBY-EL-F co2ntrol M${d} schwarz (CO2-reduziert, 320 N)`,'m',ft+'fby-el-f co2ntrol 23322');
+      for(const d of [16,20,25,32,40,50])add(FG,`Fränkische FFKu-EL-F M${d} beige (leichtes Wellrohr)`,'m',ft+'ffku-el-f 22212 leicht beige');
+      for(const d of [16,20,25,32,40])add(FG,`Fränkische FPKu-EM-F Starrrohr M${d} grau (3 m)`,'m',ft+'fpku-em-f starrrohr panzerrohr starr');
+      for(const d of [16,20,25,32,40])add(FG,`Fränkische FFKuS DATALIGHT Aluminium-Starrrohr M${d}`,'m',ft+'datalight 20910025 aluminium starr');
+      for(const t of ['Rohrmuffe / Verbinder','Rohrbogen','Endstutzen','Zugdraht / Einziehhilfe','Rohrschelle','Dichtmanschette'])for(const d of [16,20,25,32,40,50,63])add(FG,`Fränkische Zubehör ${t} M${d}`,'Stk',ft+'zubehoer');
+    }
+    // --- OBO Bettermann: Kabelrinnen, Gitterrinnen, Formteile ---
+    {
+      const G1='OBO Kabelrinnen & Gitterrinnen', ot='obo bettermann ';
+      const W=[100,150,200,300,400,500,600];
+      for(const h of [35,60])for(const w of W)for(const o of ['FS','FT'])add(G1,`OBO Kabelrinne RKSM Magic ${h}x${w} ${o} gelocht, Schnellverbindung (3 m)`,'m',ot+'kabelrinne rksm magic rationell '+(h===60&&o==='FS'?'rksm 6'+(w/10):''));
+      for(const w of W)add(G1,`OBO Kabelrinne RKSM Magic 60x${w} FS schwarz RAL 9005 (BlackLine, 3 m)`,'m',ot+'kabelrinne rksm blackline schwarz');
+      for(const [s,nm] of [['MKSM','mittelschwer'],['SKSM','schwer']])for(const h of [60,85,110])for(const w of W)for(const o of ['FS','FT','A2'])add(G1,`OBO Kabelrinne ${s} Magic ${h}x${w} ${o} gelocht, Schnellverbindung (3 m)`,'m',ot+`kabelrinne ${s.toLowerCase()} magic ${nm} `+(s==='MKSM'&&h===60&&w===100&&o==='FS'?'mksm 610 6059000':''));
+      for(const [s,nm] of [['MKSMU','mittelschwer'],['SKSMU','schwer']])for(const h of [60,85,110])for(const w of W)add(G1,`OBO Kabelrinne ${s} Magic ${h}x${w} FS ungelocht, Schnellverbindung (3 m)`,'m',ot+`kabelrinne ${s.toLowerCase()} ungelocht ${nm}`);
+      for(const t of ['Bogen 90°','Bogen 45°','T-Stück','Kreuzstück','Steigebogen','Fallbogen','Reduzierstück','Endstück / Endabschluss','Trennsteg','Deckel (3 m)'])for(const w of [100,200,300,400,600])add(G1,`OBO Kabelrinne Formteil ${t} Breite ${w} mm (Magic)`,'Stk',ot+'kabelrinne formteil magic '+t.toLowerCase());
+      for(const t of ['Längsverbinderset Magic KTSMV','Gelenkverbinder RGV','Winkelverbinder RWVL','Längsverbinder RLVK','Längsverbinder RLVL','Wandausleger','Deckenstiel / Hängestiel','Rinnenhalter Wandbefestigung','Anschlusslasche Potentialausgleich','Rinnen-Deckelklammer'])add(G1,`OBO Kabelrinnen-Zubehör ${t}`,'Stk',ot+'kabelrinne zubehoer');
+      for(const h of [55,105])for(const w of [100,200,300,400,500])for(const o of ['FT','FS'])add(G1,`OBO Gitterrinne GRM ${h}x${w} ${o} (3 m)`,'m',ot+'gitterrinne grm gitter');
+      for(const t of ['Bogen','T-Stück','Kreuzstück','Reduzierstück','Verbinder','Wandausleger','Trennsteg','Deckel'])add(G1,`OBO Gitterrinne Zubehör ${t}`,'Stk',ot+'gitterrinne zubehoer');
+      for(const w of [200,300,400,500,600])add(G1,`OBO Kabelleiter / Steigetrasse Breite ${w} mm (3 m)`,'m',ot+'steigetrasse kabelleiter');
+      for(const d of [16,20,25,32,40])add(G1,`OBO Installationsrohr Stahl Magic M${d} (Aufputz, 3 m)`,'m',ot+'installationsrohr stahl magic rohr');
+      for(const t of ['Rohrbogen','Rohrschelle','Rohrmuffe','T-Abzweig / Dose','Kabelabsetzung'])add(G1,`OBO Installationsrohr Stahl Zubehör ${t}`,'Stk',ot+'installationsrohr zubehoer');
+    }
+    // --- OBO Bettermann: Geräteeinbau- und Brüstungskanäle, Säulen ---
+    {
+      const G2='OBO Geräteeinbaukanäle', ot='obo bettermann geräteeinbaukanal brüstungskanal ';
+      for(const [n,x] of [
+        ['OBO Geräteeinbaukanal Rapid 45-2 Kunststoff','rapid 45-2 kunststoff'],
+        ['OBO Geräteeinbaukanal Rapid 45-2 Aluminium eloxiert / pulverbeschichtet','rapid 45-2 aluminium'],
+        ['OBO Geräteeinbaukanal Rapid 45-2 BlackLine tiefschwarz','rapid 45-2 blackline'],
+        ['OBO Geräteeinbaukanal Rapid 80 GK Kunststoff','rapid 80 gk kunststoff'],
+        ['OBO Geräteeinbaukanal Rapid 80 GKH halogenfrei (PC/ABS)','rapid 80 gkh halogenfrei'],
+        ['OBO Geräteeinbaukanal Rapid 80 GS Stahlblech symmetrisch','rapid 80 gs stahlblech symmetrisch'],
+        ['OBO Geräteeinbaukanal Rapid 80 GS Stahlblech asymmetrisch','rapid 80 gs stahlblech asymmetrisch'],
+        ['OBO Geräteeinbaukanal Rapid 80 GA Aluminium eloxiert','rapid 80 ga aluminium'],
+        ['OBO Geräteeinbaukanal Rapid 80 BlackLine tiefschwarz','rapid 80 blackline'],
+        ['OBO Geräteeinbaukanal Rapid 80 antibakteriell','rapid 80 antibakteriell'],
+        ['OBO Design-Geräteeinbaukanal GAD mit geradem Deckel','gad design gerade'],
+        ['OBO Design-Geräteeinbaukanal GAD mit geschwungenem Deckel','gad design geschwungen'],
+        ['OBO Design-Geräteeinbaukanal GAD mit konvexem Deckel','gad design konvex'],
+        ['OBO Wand-Decken-Kanal WDK','wdk wand decken kanal'],
+        ['OBO Wand-Decken-Kanal WDKH halogenfrei','wdkh halogenfrei wand decken kanal'],
+        ['OBO Leitungsführungskanal LKM Metall','lkm metall kanal'],
+        ['OBO Brüstungskanal Signa Base Kunststoff','signa base kunststoff'],
+        ['OBO Pultkanal Metall','pultkanal metall'],
+        ['OBO Installationssäule ISS Halbsäule','iss installationssäule halbsäule'],
+        ['OBO Installationssäule ISS Vollsäule','iss installationssäule säule'],
+        ['OBO Mediensäule (Schulen / Büro)','mediensäule'],
+        ['OBO Geräteeinbaudose 71GD für Rapid 80','71gd geräteeinbaudose rapid 80'],
+      ])add(G2,n,/säule|dose/i.test(n)?'Stk':'m',ot+x);
+      for(const t of ['Innenecke','Außenecke','Flachwinkel','T-Stück','Endstück','Stoßstellenverbinder','Oberteilklammer','Trennsteg','Wanddurchführung','Wandabschluss','Adapter Rapid 45 auf Rapid 80','Kabelauslass','Geräteträger / Tragring','Zugentlastung Geräteeinbau'])for(const s of ['Rapid 45-2','Rapid 80'])add(G2,`OBO ${s} Formteil / Zubehör ${t}`,'Stk',ot+s.toLowerCase()+' formteil zubehoer');
+    }
+    // --- OBO Bettermann: Unterflur, Bodentanks ---
+    {
+      const G3='OBO Unterflur & Bodentanks', ot='obo bettermann unterflur boden ';
+      for(const [n,x] of [
+        ['OBO Unterflurkanal EÜK estrichüberdeckt','eük estrichüberdeckt'],
+        ['OBO Unterflurdose EÜK Gerätedose GES','eük gerätedose ges'],
+        ['OBO Unterflurdose EÜK Zug-/Abzweigdose','eük abzweigdose'],
+        ['OBO Unterflurdose EÜK Montagedeckel','eük montagedeckel'],
+        ['OBO Unterflurkanal estrichbündig OKB mit Bürstenleiste','okb bürstenleiste'],
+        ['OBO Unterflurkanal estrichbündig OKA blind rastend','oka blind'],
+        ['OBO Unterflurkanal estrichbündig OKA für Geräteeinsatz GES4','oka ges4'],
+        ['OBO Unterflurkanal estrichbündig OKA für Geräteeinsatz GES6','oka ges6'],
+        ['OBO Unterflurkanal estrichbündig OKA für Geräteeinsatz GES9','oka ges9'],
+        ['OBO Unterflurkanal OKA Kassette (Geräteträger für Gerätebecher)','oka kassette'],
+        ['OBO Unterflurkanal OKA Montagedeckel / Geräteeinsatzdeckel','oka deckel'],
+        ['OBO Unterflurkanal OKA Kanalendstück','oka endstück'],
+        ['OBO Unterflurkanal Im-Beton-Kanalsystem IBK','ibk im beton'],
+        ['OBO Unterflurdose IBK Gerätedose GES','ibk gerätedose ges'],
+        ['OBO Unterflurkanal Aufflur AIK Blinddeckel','aik aufflur blinddeckel'],
+        ['OBO Unterflurkanal Aufflur AIK Geräteanschlussdeckel','aik aufflur geräteanschlussdeckel'],
+        ['OBO Unterflurkanal Aufflur AIK Geräteeinsatzdeckel','aik aufflur geräteeinsatzdeckel'],
+        ['OBO Unterflurkanal Aufflur AIK Formteil','aik aufflur formteil'],
+        ['OBO Geräteeinsatz GES2','ges2 geräteeinsatz'],
+        ['OBO Geräteeinsatz GES4','ges4 geräteeinsatz'],
+        ['OBO Geräteeinsatz GES6','ges6 geräteeinsatz'],
+        ['OBO Geräteeinsatz GES9','ges9 geräteeinsatz'],
+        ['OBO Geräteeinsatz GES R2 rund (Bodensteckdose)','ges r2 rund bodensteckdose'],
+        ['OBO Geräteeinsatz GES für Doppelboden-Montage','ges doppelboden'],
+        ['OBO Geräteeinsatz GES für Kanalmontage','ges kanalmontage'],
+        ['OBO Kassette für Unterfluranwendung quadratisch blind','kassette quadratisch blind'],
+        ['OBO Kassette für Unterfluranwendung quadratisch für Tubus','kassette quadratisch tubus'],
+        ['OBO Kassette für Unterfluranwendung rund mit Schnurauslass','kassette rund schnurauslass'],
+        ['OBO Kassette für Unterfluranwendung rund für Tubus','kassette rund tubus'],
+        ['OBO Kassetten-Schalkörper für Hohlböden','kassette schalkörper hohlboden'],
+        ['OBO Bodentank / Bodensteckdose quadratisch UDHOME','udhome bodentank bodensteckdose'],
+        ['OBO Modul 45connect Steckdose / Unterflurverteiler','modul 45connect unterflurverteiler'],
+        ['OBO Kabelverschraubung V-TEC schwarz','v-tec kabelverschraubung schwarz'],
+      ])add(G3,n,'Stk',ot+x);
+    }
+    // --- OBO Bettermann: Brandschutz & Abschottung ---
+    {
+      const G4='OBO Brandschutz', ot='obo bettermann brandschutz ';
+      for(const [n,x] of [
+        ['OBO Brandschutzkanal PYROLINE Rapid PLM','pyroline rapid plm brandschutzkanal'],
+        ['OBO Brandschutzkanal PYROLINE Rapid PLM Zubehör','pyroline zubehör'],
+        ['OBO Funktionserhalt Kabelrinne RKSM Magic E30 / E90','funktionserhalt e30 e90 rksm'],
+        ['OBO Kabelabschottung (Brandschutz)','abschottung kabelschott'],
+        ['OBO Kabelbandage (Brandschutz)','kabelbandage'],
+        ['OBO KRASO Hauseinführung Gas / Strom / Wasser / Telekommunikation','kraso hauseinführung'],
+        ['OBO Rohr- und Kabel-Durchführung für E-Mobilität / Nahwärme','durchführung emobilität'],
+      ])add(G4,n,'Stk',ot+x);
+    }
+    // --- OBO Bettermann: Befestigung ---
+    {
+      const G5='OBO Befestigung', ot='obo bettermann befestigung schelle ';
+      for(const d of ['08-12','12-16','16-22','22-28','28-34','34-40','40-46','46-52','58-64','64-70'])add(G5,`OBO Bügelschelle 2056 BS-H1-K ${d} mm FT (1 Kabel)`,'Stk',ot+'bügelschelle 2056');
+      for(const d of ['08-12','12-16','16-22','22-28','28-34','34-40'])add(G5,`OBO Bügelschelle 2056 ALU ${d} mm (1 Kabel)`,'Stk',ot+'bügelschelle 2056 alu aluminium');
+      for(const d of [16,22,28,34,40,44])add(G5,`OBO Bügelschelle 2056 E ${d} FT für 3 Einleiterkabel`,'Stk',ot+'bügelschelle 2056 einleiter');
+      for(const d of [12,16,22,28])add(G5,`OBO Bügelschelle 2-fach 2056W ${d} FT (Winkeleisen)`,'Stk',ot+'bügelschelle 2056w 2-fach');
+      for(const d of [16,20,25,32,40,50,63])add(G5,`OBO Rohrschelle Quick M${d} grau (halogenfrei)`,'Stk',ot+'quick rohrschelle');
+      for(const d of [20,40])add(G5,`OBO Grip-Sammelhalterung 2031 ${d}`,'Stk',ot+'grip sammelhalter 2031');
+      for(const t of ['Hammerkopfschraube','C-Profilschiene 41x21','Profilschiene Lochung','Deckenbefestigung Gewindestange','Anschlussklemme Rinne','Montagewinkel'])add(G5,`OBO ${t}`,'Stk',ot+'zubehoer');
+    }
+    // --- OBO Bettermann: Überspannungsschutz, Blitzschutz & Erdung ---
+    {
+      const G6='OBO Blitz- & Überspannungsschutz', ot='obo bettermann ';
+      for(const [n,x] of [
+        ['OBO Überspannungsableiter V20-3+NPE-280 Typ 2 (Art.-Nr. 5095253)','v20 typ 2'],
+        ['OBO Überspannungsableiter V20-3+NPE-280+FS mit Fernmeldekontakt (Art.-Nr. 5095333)','v20 fs typ 2'],
+        ['OBO Überspannungsableiter V20-C 1+NPE-280 (Art.-Nr. 5094650)','v20-c'],
+        ['OBO Überspannungsableiter V20-C 2+NPE-280 (Art.-Nr. 5094653)','v20-c'],
+        ['OBO Überspannungsableiter V20-C 3+NPE-280 (Art.-Nr. 5094656)','v20-c'],
+        ['OBO Kombiableiter V50-3+NPE-280 Typ 1+2 (Art.-Nr. 5093526)','v50 typ 1+2'],
+        ['OBO Kombiableiter V50-3+NPE-280+FS mit Fernmeldekontakt (Art.-Nr. 5092441)','v50 fs'],
+        ['OBO Überspannungsableiter V10 Compact 255 (Art.-Nr. 5093380)','v10 compact'],
+        ['OBO Überspannungsableiter V10 Compact-FS (Art.-Nr. 5093382)','v10 compact fs'],
+        ['OBO Überspannungsableiter V10 Compact-AS (Art.-Nr. 5093391)','v10 compact as'],
+        ['OBO Kombiableiter MCF100-3+NPE+FS (TT/TN-S)','mcf100 mcf compact'],
+        ['OBO Kombiableiter MCF75-3+FS (TN-C)','mcf75 mcf compact'],
+        ['OBO Kombiableiter MCF25-NAR-TNC (Art.-Nr. 5096950)','mcf25 nar'],
+        ['OBO Kombiableiter MCF25-NAR-TNC+FS (Art.-Nr. 5096953)','mcf25 nar fs'],
+        ['OBO Kombiableiter MCF50-NAR-TT (Art.-Nr. 5096975)','mcf50 nar'],
+        ['OBO Kombiableiter MCF50-NAR-TT+FS (Art.-Nr. 5096977)','mcf50 nar fs'],
+        ['OBO Kombiableiter MCF38-NAR-TNC (Art.-Nr. 5096971)','mcf38 nar'],
+        ['OBO Kombiableiter MCF38-NAR-TNC+FS (Art.-Nr. 5096973)','mcf38 nar fs'],
+        ['OBO Fangstange 101 VL2000 verjüngt 2000 mm Alu','fangstange 101 vl2000 fangeinrichtung'],
+        ['OBO Rundleiter RD 10 St/FT Ring 80 m (Art.-Nr. 5021103)','rundleiter rd 10 blitzschutz'],
+        ['OBO Rundleiter RD 10-V4A Ring 20 m (Art.-Nr. 5021640)','rundleiter rd 10 v4a'],
+        ['OBO Rundleiter RD 10-V4A Ring 50 m (Art.-Nr. 5021642)','rundleiter rd 10 v4a'],
+        ['OBO Rundleiter RD 8 Alu Ring','rundleiter rd 8 alu'],
+        ['OBO Bandstahl 5052 V4A 30x3,5 mm Ring 25 m (Art.-Nr. 5018730)','bandstahl 5052 v4a'],
+        ['OBO Dachleitungshalter 165 MBG-8-10 für Flachdächer 8-10 mm (Art.-Nr. 5218700)','dachleitungshalter 165 mbg'],
+        ['OBO Kreuzerder 213 1000 DIN mit Anschlusslasche (Art.-Nr. 5003008)','kreuzerder 213 erder'],
+        ['OBO Kreuzerder 213 1500 DIN mit Anschlusslasche (Art.-Nr. 5003016)','kreuzerder 213 erder'],
+        ['OBO Kreuzerder 213 2000 DIN mit Anschlusslasche (Art.-Nr. 5003024)','kreuzerder 213 erder'],
+        ['OBO Kreuzerder 213 1500 M mit Bandstahlfahne (Art.-Nr. 5003261)','kreuzerder 213 erder'],
+        ['OBO Kreuzerder 213 2000 F mit Rundleiterfahne (Art.-Nr. 5003784)','kreuzerder 213 erder'],
+        ['OBO Schlagkopf 1820 20 für OMEX-Erder 20 mm (Art.-Nr. 3042200)','schlagkopf omex erder'],
+      ])add(G6,n,'Stk',ot+x);
+    }
     // Kabelverschraubungen
     for(const m of ['Lapp SKINTOP ST-M (Polyamid)','Lapp SKINTOP MS-M (Messing)','Wiska ESKA (Polyamid)','OBO V-TEC VM (Polyamid)','Pflitsch blueglobe (Polyamid)'])for(const g of ['M12','M16','M20','M25','M32','M40','M50','M63'])add('Befestigung & Kleinmaterial',`${m} Kabelverschraubung ${g}`,'Stk','kabelverschraubung pg');
     for(const g of ['M16','M20','M25','M32','M40','M50','M63'])add('Befestigung & Kleinmaterial',`Gegenmutter ${g} Polyamid`,'Stk','kabelverschraubung gegenmutter');
