@@ -186,7 +186,7 @@ const toastEl=$('#toast');let tt;
 const toast=m=>{toastEl.textContent=m;toastEl.hidden=false;clearTimeout(tt);tt=setTimeout(()=>toastEl.hidden=true,2800)};
 
 /* ---------- Daten ---------- */
-const COLS=['kunden','baustellen','artikel','buchungen','dokumente','regie','settings','belege','journal','termine'];
+const COLS=['kunden','baustellen','artikel','buchungen','dokumente','regie','settings','belege','journal','termine','fahrten'];
 const S={};COLS.forEach(c=>S[c]={});
 const LS='hwbuero_v1';
 let db=null,base=null,cloud=false;const pending=new Map();
@@ -755,12 +755,13 @@ function vKaeuferListe(Z,qq){
 }
 function vBuch(){
   const s=sub.buchhaltung||'belege',Z=zr(),f=F(),qq=q.buch||'';
-  const jahre=[...new Set([String(new Date().getFullYear()),...all('belege').map(b=>(b.datum||'').slice(0,4)),...all('dokumente').filter(d=>d.typ==='rechnung').map(d=>(d.datum||'').slice(0,4))].filter(x=>/^\d{4}$/.test(x)))].sort().reverse();
+  const jahre=[...new Set([String(new Date().getFullYear()),...all('belege').map(b=>(b.datum||'').slice(0,4)),...all('fahrten').map(b=>(b.datum||'').slice(0,4)),...all('dokumente').filter(d=>d.typ==='rechnung').map(d=>(d.datum||'').slice(0,4))].filter(x=>/^\d{4}$/.test(x)))].sort().reverse();
   const head=`<div class="head"><h1>Buchhaltung</h1><div class="bar"><select id="q_jahr" aria-label="Jahr">${jahre.map(j=>`<option ${j===Z.y?'selected':''}>${j}</option>`).join('')}</select><select id="q_zr" aria-label="Zeitraum">${[['','Ganzes Jahr'],['Q1','1. Quartal'],['Q2','2. Quartal'],['Q3','3. Quartal'],['Q4','4. Quartal'],...MON.map((m,i)=>[pad(i+1),m])].map(([v,l])=>`<option value="${v}" ${v===Z.p?'selected':''}>${l}</option>`).join('')}</select><button class="p" data-go="belegFoto">📷 Belege erfassen</button></div></div>
-  <div class="sub"><button class="${s==='belege'?'on':''}" data-sub="belege">Belege</button><button class="${s==='journal'?'on':''}" data-sub="journal">Buchungen</button><button class="${s==='kaeufer'?'on':''}" data-sub="kaeufer">Wer hat gekauft</button><button class="${s==='euer'?'on':''}" data-sub="euer">Einnahmen & Ausgaben</button>${f.klein?'':`<button class="${s==='ust'?'on':''}" data-sub="ust">Umsatzsteuer</button>`}<span style="flex:1"></span><button data-go="newJournal">+ Buchung</button><button data-go="newBeleg">+ Beleg ohne Foto</button><button data-go="exportArchiv">⬇ Rechnungsarchiv (ZIP)</button><button data-go="exportCsv">⬇ Liste (Excel/CSV)</button><button data-go="exportMappe">⬇ Belegmappe (PDF)</button></div>`;
+  <div class="sub"><button class="${s==='belege'?'on':''}" data-sub="belege">Belege</button><button class="${s==='journal'?'on':''}" data-sub="journal">Buchungen</button><button class="${s==='kaeufer'?'on':''}" data-sub="kaeufer">Wer hat gekauft</button><button class="${s==='euer'?'on':''}" data-sub="euer">Einnahmen & Ausgaben</button>${f.klein?'':`<button class="${s==='ust'?'on':''}" data-sub="ust">Umsatzsteuer</button>`}<button class="${s==='fahrten'?'on':''}" data-sub="fahrten">Fahrtenbuch</button><span style="flex:1"></span>${s==='fahrten'?'<button class="p" data-go="newFahrt">+ Fahrt</button><button data-go="fahrtenPdf">⬇ Fahrtenbuch (PDF)</button><button data-go="fahrtenCsv">⬇ Fahrtenbuch (Excel/CSV)</button><button data-go="exportMappe">⬇ Belegmappe inkl. Fahrtenbuch (PDF)</button>':'<button data-go="newJournal">+ Buchung</button><button data-go="newBeleg">+ Beleg ohne Foto</button><button data-go="exportArchiv">⬇ Rechnungsarchiv (ZIP)</button><button data-go="exportCsv">⬇ Liste (Excel/CSV)</button><button data-go="exportMappe">⬇ Belegmappe (PDF)</button>'}</div>`;
   let body='';
   const bl=sortBy(all('belege').filter(b=>Z.in(b.datum)),b=>b.datum||'',true);
   if(s==='journal'){body=vJournal(Z,qq)}
+  else if(s==='fahrten'){body=vFahrten(Z,qq)}
   else if(s==='kaeufer'){body=vKaeuferListe(Z,qq)}
   else if(s==='belege'){
     const kf=q.kf||'';const l=bl.filter(b=>(!kf||(kf==='-'?!b.kaeufer:b.kaeufer===kf))&&match(qq,b.lieferant,b.text,b.belegnr,b.kaeufer,katName(b.kat),nameB(b.baustelleId)));
@@ -815,12 +816,14 @@ function exportCsv(){
 }
 async function exportMappe(){
   const Z=zr(),f=F();const bl=sortBy(all('belege').filter(b=>Z.in(b.datum)),b=>b.datum||'');
-  if(!bl.length){toast('Keine Belege in diesem Zeitraum');return}
+  const fl=fahrtenListe(Z);
+  if(!bl.length&&!fl.length){toast('Keine Belege in diesem Zeitraum');return}
   await fontsReady.catch(()=>{});const doc=pdfBase();if(!doc)return;toast('Belegmappe wird erstellt …');
   doc.setFont(FN,'bold');doc.setFontSize(16);doc.text('Belegmappe – '+Z.l,20,22);doc.setFont(FN,'normal');doc.setFontSize(10);doc.text([f.name,f.steuernr&&'St.-Nr. '+f.steuernr].filter(Boolean).join(' · '),20,29);
   const t=bl.reduce((a,b)=>{const x=bt(b);a.n+=x.netto;a.m+=x.mwst;a.b+=x.brutto;return a},{n:0,m:0,b:0});
-  tbl(doc,{startY:35,head:[['Nr.','Datum','Lieferant','Gekauft von','Kategorie','Netto','MwSt.','Brutto']],body:[...bl.map((b,i)=>{const x=bt(b);return [String(i+1),dDE(b.datum),b.lieferant||'',b.kaeufer||'',katName(b.kat),fmt2(x.netto),fmt2(x.mwst),fmt2(x.brutto)]}),[{content:'Summe',colSpan:5,styles:{fontStyle:'bold'}},{content:fmt2(t.n),styles:{fontStyle:'bold'}},{content:fmt2(t.m),styles:{fontStyle:'bold'}},{content:fmt2(t.b),styles:{fontStyle:'bold'}}]],
+  if(bl.length)tbl(doc,{startY:35,head:[['Nr.','Datum','Lieferant','Gekauft von','Kategorie','Netto','MwSt.','Brutto']],body:[...bl.map((b,i)=>{const x=bt(b);return [String(i+1),dDE(b.datum),b.lieferant||'',b.kaeufer||'',katName(b.kat),fmt2(x.netto),fmt2(x.mwst),fmt2(x.brutto)]}),[{content:'Summe',colSpan:5,styles:{fontStyle:'bold'}},{content:fmt2(t.n),styles:{fontStyle:'bold'}},{content:fmt2(t.m),styles:{fontStyle:'bold'}},{content:fmt2(t.b),styles:{fontStyle:'bold'}}]],
     styles:{font:FN,fontSize:8.5,cellPadding:1.5},headStyles:{fillColor:[40,40,40]},columnStyles:{5:{halign:'right'},6:{halign:'right'},7:{halign:'right'}},margin:{left:20,right:20}});
+  if(fl.length){if(bl.length)fahrtenSeite(doc,fl,Z,{L:20,R:20,newPage:true,y0:22,fs:7,fs1:14});else fahrtenSeite(doc,fl,Z,{L:20,R:20,y:42,fs:7,fs1:13})}
   let fehlt=0;
   for(let i=0;i<bl.length;i++){const b=bl[i];if(!b.bild)continue;const ds=await belegBilder(b);if(!ds.length){fehlt++;continue}
     for(let sI=0;sI<ds.length;sI++){const d=ds[sI];
@@ -883,6 +886,102 @@ function edJournal(j){
       if(k==='satz')o.satz=num(o.satz);rech(o);const s=$('#jSum');if(s)s.textContent=`Netto ${eur(o.netto)} · MwSt. ${eur(o.mwst)}`},
     acts:{async delete(){if(await ask('Buchung löschen?','',[['Abbrechen',''],['Löschen','ok','a']])!=='ok')return;await del('journal',E.cur.id);closeEd(true)}},
     async onSave(j){rech(j);if(!num(j.brutto)){toast('Bitte einen Betrag eingeben');throw new Error('x')}await put('journal',j)}});
+}
+
+/* ---------- Fahrtenbuch ---------- */
+const FART=[['gesch','Geschäftlich'],['privat','Privat'],['arbeit','Wohnung – Betrieb (Arbeitsweg)']];
+const kmNum=v=>{if(typeof v==='number')return v;let s=String(v??'').trim().replace(/\s|km/gi,'');if(/^\d{1,3}(\.\d{3})+(,\d+)?$/.test(s))s=s.replace(/\./g,'');return num(s)};
+const kmI=(k,label,v)=>`<label>${label}<input data-k="${k}" value="${esc(v===''||v==null||v===0?'':fmt(v,3))}" inputmode="decimal"></label>`;
+const fartKurz=k=>({gesch:'geschäftlich',privat:'privat',arbeit:'Arbeitsweg'})[k]||'geschäftlich';
+const fKfzLast=()=>{try{return localStorage.getItem('hwb_kfz')||''}catch{return ''}};
+const fFahrerLast=()=>{try{return localStorage.getItem('hwb_fahrer')||''}catch{return ''}};
+const fMerken=(k,f)=>{try{localStorage.setItem('hwb_kfz',k||'');localStorage.setItem('hwb_fahrer',f||'')}catch{}};
+const fFirmenort=()=>{const f=F();return [f.strasse,f.plzOrt].filter(Boolean).join(', ')};
+const fLetzterKm=kfz=>{let m=0;for(const x of all('fahrten'))if(x.kfz===kfz&&num(x.kmEnde)>m)m=num(x.kmEnde);return m};
+const fahrtenListe=Z=>sortBy(all('fahrten').filter(x=>Z.in(x.datum)),x=>(x.datum||'')+(x.erfasstAm||''));
+const kmSum=l=>l.reduce((a,x)=>{a[x.art||'gesch']=r2((a[x.art||'gesch']||0)+num(x.km));return a},{gesch:0,privat:0,arbeit:0});
+function vFahrten(Z,qq){
+  const kf=q.ff||'',kz=q.fk||'';
+  const alle=fahrtenListe(Z);
+  const namen=[...new Set([...KAEUFER().slice(2).map(y=>y[0]),...alle.map(x=>x.fahrer).filter(Boolean)])];
+  const kfzs=[...new Set(alle.map(x=>x.kfz).filter(Boolean))];
+  const l=alle.filter(x=>(!kf||x.fahrer===kf)&&(!kz||x.kfz===kz)&&match(qq,x.von,x.ziel,x.zweck,x.fahrer,x.kfz,nameK(x.kundeId),nameB(x.baustelleId))).reverse();
+  const s=kmSum(l);const proF={};for(const x of l)if((x.art||'gesch')==='gesch'){const k=x.fahrer||'nicht angegeben';proF[k]=r2((proF[k]||0)+num(x.km))}
+  return `<div class="grid"><div class="card kpi"><b>${fmt(s.gesch,1)} km</b><span>geschäftlich – ${esc(Z.l)}</span></div><div class="card kpi"><b>${fmt(r2(s.privat+s.arbeit),1)} km</b><span>privat / Arbeitsweg</span></div><div class="card kpi"><b>${l.length}</b><span>Fahrt${l.length===1?'':'en'}</span></div></div>
+  <div class="bar" style="margin-bottom:10px"><input class="search" id="q_buch" placeholder="Fahrten durchsuchen …" value="${esc(qq)}"><select id="q_ff" aria-label="Fahrer"><option value="">Alle Fahrer</option>${namen.map(n=>`<option value="${esc(n)}" ${n===kf?'selected':''}>${esc(n)}</option>`).join('')}</select>${kfzs.length>1?`<select id="q_fk" aria-label="Fahrzeug"><option value="">Alle Fahrzeuge</option>${kfzs.map(n=>`<option value="${esc(n)}" ${n===kz?'selected':''}>${esc(n)}</option>`).join('')}</select>`:''}</div>
+  ${Object.keys(proF).length?`<p class="note" style="margin-top:0">Geschäftlich gefahren (${esc(Z.l)}): ${Object.entries(proF).map(([k,v])=>`${esc(k)} <b>${fmt(v,1)} km</b>`).join(' · ')}</p>`:''}
+  ${l.length?`<div class="scroll"><table class="stack"><thead><tr><th>Datum</th><th>Fahrer / Fahrzeug</th><th>Strecke / Zweck</th><th class="n">km-Stand</th><th class="n">km</th><th></th></tr></thead><tbody>${l.map(x=>`<tr data-open="fahrten" data-id="${esc(x.id)}"><td>${dDE(x.datum)}</td><td><b>${esc(x.fahrer||'—')}</b>${x.kfz?`<br><span class="note">${esc(x.kfz)}</span>`:''}</td><td>${esc([x.von,x.ziel].filter(Boolean).join(' → '))}${[x.zweck,nameK(x.kundeId),nameB(x.baustelleId)].filter(Boolean).length?`<br><span class="note">${esc([x.zweck,nameK(x.kundeId),nameB(x.baustelleId)].filter(Boolean).join(' · '))}</span>`:''}</td><td class="n">${num(x.kmStart)>0&&num(x.kmEnde)>0?fmt(x.kmStart,1)+' → '+fmt(x.kmEnde,1):''}</td><td class="n"><b>${fmt(x.km,1)}</b></td><td>${(x.art||'gesch')==='gesch'?'':`<span class="tag">${esc(fartKurz(x.art))}</span>`}</td></tr>`).join('')}</tbody></table></div>`:`<div class="empty">Keine Fahrten in diesem Zeitraum. Mit „+ Fahrt“ trägst du ein, wohin ihr gefahren seid und wie viele Kilometer.</div>`}
+  <p class="note">Für ein vom Finanzamt anerkanntes Fahrtenbuch (z. B. anstelle der 1-%-Regelung) gehören zu jeder Fahrt: Datum, Kilometerstand bei Beginn und Ende, Ziel, Zweck und besuchter Kunde bzw. Geschäftspartner sowie der Fahrer – und die Einträge sollten zeitnah erfolgen. Die App speichert, wann ein Eintrag erfasst und zuletzt geändert wurde, führt aber kein vollständiges Änderungsprotokoll. Ohne Gewähr – keine Steuerberatung. Die Abgabe selbst läuft über deinen Steuerberater oder ELSTER: Lade dazu das Fahrtenbuch als PDF herunter oder nimm es mit der Belegmappe (PDF) mit.</p>`;
+}
+function edFahrt(x){
+  const isNew=!x;const namen=()=>{const l=KAEUFER().slice(2).map(y=>y[0]);return l.length?l:['']};
+  x=x?structuredClone(x):{id:uid(),datum:today(),fahrer:fFahrerLast()||namen()[0]||'',kfz:fKfzLast(),art:'gesch',von:fFirmenort(),ziel:'',zweck:'',kundeId:'',baustelleId:'',kmStart:'',kmEnde:'',km:'',erfasstAm:new Date().toISOString()};
+  if(isNew&&x.kfz){const l=fLetzterKm(x.kfz);if(l)x.kmStart=l}
+  const setF=(k,v)=>{const el=$(`[data-k="${k}"]`,edBody);if(el)el.value=v===''||v==null||v===0?'':fmt(v,3)};
+  openEd({col:'fahrten',cur:x,isNew,title:isNew?'Neue Fahrt':'Fahrt',draw(){redraw()},
+    html(x){const fl=[...new Set([...namen(),x.fahrer].filter(Boolean))];return `<div class="blk"><div class="f2">${inp('datum','Datum',x.datum,'type="date"')}${sel('fahrer','Fahrer',x.fahrer||'',fl.map(n=>[n,n]))}
+      ${inp('kfz','Fahrzeug (Kennzeichen)',x.kfz,'list="kfzL" placeholder="z. B. WEN-AL 123"')}<datalist id="kfzL">${[...new Set(all('fahrten').map(y=>y.kfz).filter(Boolean))].map(n=>`<option value="${esc(n)}">`).join('')}</datalist>
+      ${sel('art','Art der Fahrt',x.art||'gesch',FART)}
+      ${sel('baustelleId','Baustelle (optional)',x.baustelleId||'',[['','— keine —'],...bsOpts().slice(1).filter(o=>o[0]!=='__neu')])}
+      ${sel('kundeId','Kunde / Geschäftspartner (optional)',x.kundeId||'',kundenOpts().slice(0,-1).map((o,i)=>i?o:['','— keiner —']))}
+      ${inp('von','Start (Ort / Adresse)',x.von)}${inp('ziel','Ziel (Ort / Adresse)',x.ziel,'placeholder="z. B. Weiden, Baustelle Müller"')}
+      ${inp('zweck','Zweck / Anlass',x.zweck,'placeholder="z. B. Zählerwechsel, Materialeinkauf"')}
+      ${kmI('kmStart','km-Stand bei Beginn',x.kmStart)}${kmI('kmEnde','km-Stand am Ende',x.kmEnde)}
+      ${kmI('km','Gefahrene Kilometer (gesamt)',x.km)}</div>
+      <p class="note">Hin- und Rückfahrt trägst du zusammen ein (z. B. „Pleystein – Weiden – Pleystein“) und gibst die Kilometer insgesamt an. Sind Anfangs- und Endstand ausgefüllt, rechnet die App die Kilometer selbst aus.</p></div>
+      ${isNew?'':'<div class="bar"><span style="flex:1"></span><button class="ghost" data-act="delete" style="color:var(--acc)">Fahrt löschen</button></div>'}`},
+    change(t,k,o){
+      if(k==='kmStart'||k==='kmEnde'||k==='km')o[k]=kmNum(o[k]);
+      if(k==='baustelleId'){const b=S.baustellen[o.baustelleId];if(b){if(!o.kundeId&&b.kundeId)o.kundeId=b.kundeId;if(!o.ziel&&b.adresse)o.ziel=b.adresse;if(!o.zweck)o.zweck=b.name;redraw()}return}
+      if(k==='kundeId'){const c=S.kunden[o.kundeId];if(c){if(!o.ziel)o.ziel=[c.strasse,c.plzOrt].filter(Boolean).join(', ');redraw()}return}
+      if(k==='kfz'){if(E.isNew&&!(num(o.kmStart)>0)){const l=fLetzterKm(String(o.kfz||'').trim());if(l){o.kmStart=l;setF('kmStart',l)}}return}
+      if(k==='kmStart'||k==='kmEnde'){if(num(o.kmStart)>0&&num(o.kmEnde)>=num(o.kmStart)&&num(o.kmEnde)>0){o.km=r2(num(o.kmEnde)-num(o.kmStart));setF('km',o.km)}return}
+      if(k==='km'){if(num(o.kmStart)>0&&num(o.km)>0){o.kmEnde=r2(num(o.kmStart)+num(o.km));setF('kmEnde',o.kmEnde)}}
+    },
+    acts:{async delete(){if(await ask('Fahrt löschen?','',[['Abbrechen',''],['Löschen','ok','a']])!=='ok')return;await del('fahrten',E.cur.id);closeEd(true)}},
+    async onSave(x){
+      x.kmStart=kmNum(x.kmStart);x.kmEnde=kmNum(x.kmEnde);x.km=kmNum(x.km);
+      const s=num(x.kmStart),e=num(x.kmEnde);
+      if(s>0&&e>0&&e<s){toast('Der km-Stand am Ende ist kleiner als bei Beginn');throw new Error('x')}
+      if(!(num(x.km)>0)&&s>0&&e>s)x.km=r2(e-s);
+      if(!(num(x.km)>0)){toast('Bitte die gefahrenen Kilometer eingeben');throw new Error('x')}
+      if(!String(x.ziel||'').trim()){toast('Bitte das Fahrtziel eingeben');throw new Error('x')}
+      if((x.art||'gesch')==='gesch'&&!String(x.zweck||'').trim()&&!x.kundeId&&!x.baustelleId){toast('Bitte Zweck, Kunde oder Baustelle angeben');throw new Error('x')}
+      x.km=r2(num(x.km));x.kmStart=s>0?s:'';x.kmEnde=e>0?e:'';x.kfz=String(x.kfz||'').trim();if(!x.erfasstAm)x.erfasstAm=new Date().toISOString();
+      fMerken(x.kfz,x.fahrer);await put('fahrten',x)}});
+}
+function fahrtenSeite(doc,l,Z,o){
+  const f=F();if(o.newPage)doc.addPage();let y=o.y||o.y0||20;const L=o.L,R=o.R;
+  doc.setTextColor(26,24,23);doc.setFont(FN,'bold');doc.setFontSize(o.fs1||15);doc.text('Fahrtenbuch – '+Z.l,L,y);
+  doc.setFont(FN,'normal');doc.setFontSize(9.5);doc.text([f.name,f.steuernr&&'St.-Nr. '+f.steuernr].filter(Boolean).join(' · '),L,y+6);
+  const n1=x=>num(x)>0?fmt(x,1):'';
+  const fy=tbl(doc,{startY:y+10,head:[['Nr.','Datum','Fahrer','Fahrzeug','Art','Start','Ziel','Zweck / Kunde / Baustelle','km Beginn','km Ende','km']],
+    body:l.map((x,i)=>[String(i+1),dDE(x.datum),x.fahrer||'',x.kfz||'',fartKurz(x.art),x.von||'',x.ziel||'',[x.zweck,nameK(x.kundeId),nameB(x.baustelleId)].filter(Boolean).join(' · '),n1(x.kmStart),n1(x.kmEnde),fmt(x.km,1)]),
+    styles:{font:FN,fontSize:o.fs||8,cellPadding:1.3},headStyles:{fillColor:[40,40,40]},columnStyles:{8:{halign:'right'},9:{halign:'right'},10:{halign:'right',fontStyle:'bold'}},margin:{left:L,right:R}});
+  const s=kmSum(l),H=doc.internal.pageSize.getHeight();let yy=fy+7;
+  const zeile=t=>{if(yy>H-30){doc.addPage();yy=20}doc.text(t,L,yy);yy+=5.5};
+  doc.setFont(FN,'bold');doc.setFontSize(9.5);zeile(`Summe: geschäftlich ${fmt(s.gesch,1)} km · privat ${fmt(s.privat,1)} km · Arbeitsweg ${fmt(s.arbeit,1)} km · insgesamt ${fmt(r2(s.gesch+s.privat+s.arbeit),1)} km`);
+  doc.setFont(FN,'normal');doc.setFontSize(9);
+  const gr={};for(const x of l){const k=(x.kfz||'ohne Kennzeichen')+' · '+(x.fahrer||'Fahrer nicht angegeben');(gr[k]=gr[k]||[]).push(x)}
+  if(Object.keys(gr).length>1)for(const [k,v] of Object.entries(gr)){const t=kmSum(v);zeile(`${k}: geschäftlich ${fmt(t.gesch,1)} km · privat ${fmt(t.privat,1)} km · Arbeitsweg ${fmt(t.arbeit,1)} km`)}
+  yy+=8;if(yy>H-25){doc.addPage();yy=30}
+  doc.setDrawColor(120);doc.line(L,yy,L+70,yy);doc.setFontSize(8);doc.setTextColor(90);doc.text('Ort, Datum, Unterschrift',L,yy+4);doc.setTextColor(26,24,23);
+}
+async function fahrtenPdf(){
+  const Z=zr(),l=fahrtenListe(Z);
+  if(!l.length){toast('Keine Fahrten in diesem Zeitraum');return}
+  await fontsReady.catch(()=>{});if(!window.jspdf){toast('PDF-Modul lädt noch – bitte gleich nochmal versuchen');return}
+  const doc=new window.jspdf.jsPDF({unit:'mm',format:'a4',orientation:'landscape'});useFonts(doc);
+  fahrtenSeite(doc,l,Z,{L:15,R:15,y0:16,fs:8.5});
+  const n=doc.getNumberOfPages();for(let i=1;i<=n;i++){doc.setPage(i);doc.setFont(FN,'normal');doc.setFontSize(8);doc.setTextColor(90);doc.text(`Seite ${i} von ${n}`,282,204,{align:'right'})}
+  await saveFile('Fahrtenbuch_'+Z.l.replace(/\W+/g,'_')+'.pdf',doc.output('blob'));
+}
+function fahrtenCsv(){
+  const Z=zr(),l=fahrtenListe(Z);if(!l.length){toast('Keine Fahrten in diesem Zeitraum');return}
+  const c=v=>{const s=String(v??'');return /[;"\n]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s};
+  const rows=[['Nr.','Datum','Fahrer','Fahrzeug','Art','Start','Ziel','Zweck','Kunde','Baustelle','km-Stand Beginn','km-Stand Ende','km','Erfasst am','Zuletzt geändert']];
+  l.forEach((x,i)=>rows.push([i+1,dDE(x.datum),x.fahrer||'',x.kfz||'',fartKurz(x.art),x.von||'',x.ziel||'',x.zweck||'',nameK(x.kundeId),nameB(x.baustelleId),num(x.kmStart)>0?fmt(x.kmStart,1):'',num(x.kmEnde)>0?fmt(x.kmEnde,1):'',fmt(x.km,1),(x.erfasstAm||'').slice(0,16).replace('T',' '),(x.geaendert||'').slice(0,16).replace('T',' ')]));
+  saveFile('Fahrtenbuch_'+Z.l.replace(/\W+/g,'_')+'.csv',new Blob(['﻿'+rows.map(r=>r.map(c).join(';')).join('\r\n')],{type:'text/csv'}));
 }
 
 /* ---------- Rechnungsarchiv (GoBD: unveränderbares Original) ---------- */
@@ -1226,14 +1325,14 @@ document.addEventListener('click',e=>{
   const kq=e.target.closest('[data-katq]');if(kq&&main.contains(kq)){q.lager=kq.dataset.katq;render();return}
   const o=e.target.closest('[data-open]');
   if(o&&main.contains(o)){const c=o.dataset.open,id=o.dataset.id;
-    if(c==='dokumente')edDok(S.dokumente[id]);else if(c==='regie')edRegie(S.regie[id]);else if(c==='artikel')edArtikel(S.artikel[id]);else if(c==='baustellen')edBaustelle(S.baustellen[id]);else if(c==='kunden')edKunde(S.kunden[id]);else if(c==='buchung')buchungInfo(S.buchungen[id]);else if(c==='belege')edBeleg(S.belege[id]);else if(c==='journal')edJournal(S.journal[id]);else if(c==='termine')edTermin(S.termine[id]);return}
+    if(c==='dokumente')edDok(S.dokumente[id]);else if(c==='regie')edRegie(S.regie[id]);else if(c==='artikel')edArtikel(S.artikel[id]);else if(c==='baustellen')edBaustelle(S.baustellen[id]);else if(c==='kunden')edKunde(S.kunden[id]);else if(c==='buchung')buchungInfo(S.buchungen[id]);else if(c==='belege')edBeleg(S.belege[id]);else if(c==='journal')edJournal(S.journal[id]);else if(c==='termine')edTermin(S.termine[id]);else if(c==='fahrten')edFahrt(S.fahrten[id]);return}
   const dl=e.target.closest('[data-dl]');if(dl&&main.contains(dl)){const d=S.dokumente[dl.dataset.dl];if(d)rechnungAusgeben(d,false);return}
   const km=e.target.closest('[data-kmon]');if(km&&main.contains(km)){q.kmon=km.dataset.kmon;render();return}
   const kd=e.target.closest('[data-kday]');if(kd&&main.contains(kd)){edTermin(null,{datum:kd.dataset.kday});return}
   const g=e.target.closest('[data-go]');if(g&&!g.closest('#ed'))go(g.dataset.go);
 });
 function go(a,arg){
-  ({newRegie:()=>edRegie(null,arg),newAngebot:()=>edDok(null,'angebot',arg),newRechnung:()=>edDok(null,'rechnung',arg),buchen:()=>edBuchen(arg),newBaustelle:()=>edBaustelle(null),newKunde:()=>edKunde(null),newArtikel:()=>edArtikel(null),eingang:()=>wareneingang(arg),importArtikel:importArtikel,photoLager:photoToLager,belegFoto:()=>belegeErfassen().then(n=>{if(n){sub.buchhaltung='belege';if(view!=='buchhaltung')location.hash='buchhaltung';else render()}}),newBeleg:()=>edBeleg(null),newJournal:()=>edJournal(null),newTermin:()=>edTermin(null),umlagern,auslagenCsv,icsAlle,stundenCsv,stundenPdf,exportArchiv,anfang:anfangsbestand,exportCsv,exportMappe,voiceLager:voiceLager,backup:backupAlle})[a]?.();
+  ({newRegie:()=>edRegie(null,arg),newAngebot:()=>edDok(null,'angebot',arg),newRechnung:()=>edDok(null,'rechnung',arg),buchen:()=>edBuchen(arg),newBaustelle:()=>edBaustelle(null),newKunde:()=>edKunde(null),newArtikel:()=>edArtikel(null),eingang:()=>wareneingang(arg),importArtikel:importArtikel,photoLager:photoToLager,belegFoto:()=>belegeErfassen().then(n=>{if(n){sub.buchhaltung='belege';if(view!=='buchhaltung')location.hash='buchhaltung';else render()}}),newBeleg:()=>edBeleg(null),newJournal:()=>edJournal(null),newTermin:()=>edTermin(null),newFahrt:()=>edFahrt(null),fahrtenPdf,fahrtenCsv,umlagern,auslagenCsv,icsAlle,stundenCsv,stundenPdf,exportArchiv,anfang:anfangsbestand,exportCsv,exportMappe,voiceLager:voiceLager,backup:backupAlle})[a]?.();
 }
 
 /* ---------- Vorschau (PDF direkt ansehen, ohne Download) ---------- */
