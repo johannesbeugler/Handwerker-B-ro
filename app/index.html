@@ -892,6 +892,8 @@ function edJournal(j){
 const FART=[['gesch','Geschäftlich'],['privat','Privat'],['arbeit','Wohnung – Betrieb (Arbeitsweg)']];
 const kmNum=v=>{if(typeof v==='number')return v;let s=String(v??'').trim().replace(/\s|km/gi,'');if(/^\d{1,3}(\.\d{3})+(,\d+)?$/.test(s))s=s.replace(/\./g,'');return num(s)};
 const kmI=(k,label,v)=>`<label>${label}<input data-k="${k}" value="${esc(v===''||v==null||v===0?'':fmt(v,3))}" inputmode="decimal"></label>`;
+const fStrecke=x=>x.rueck&&x.von?[x.von,x.ziel,x.von].filter(Boolean).join(' → '):[x.von,x.ziel].filter(Boolean).join(' → ')+(x.rueck?' und zurück':'');
+const fZiel=x=>(x.ziel||'')+(x.rueck?' und zurück':'');
 const fartKurz=k=>({gesch:'geschäftlich',privat:'privat',arbeit:'Arbeitsweg'})[k]||'geschäftlich';
 const fKfzLast=()=>{try{return localStorage.getItem('hwb_kfz')||''}catch{return ''}};
 const fFahrerLast=()=>{try{return localStorage.getItem('hwb_fahrer')||''}catch{return ''}};
@@ -910,12 +912,12 @@ function vFahrten(Z,qq){
   return `<div class="grid"><div class="card kpi"><b>${fmt(s.gesch,1)} km</b><span>geschäftlich – ${esc(Z.l)}</span></div><div class="card kpi"><b>${fmt(r2(s.privat+s.arbeit),1)} km</b><span>privat / Arbeitsweg</span></div><div class="card kpi"><b>${l.length}</b><span>Fahrt${l.length===1?'':'en'}</span></div></div>
   <div class="bar" style="margin-bottom:10px"><input class="search" id="q_buch" placeholder="Fahrten durchsuchen …" value="${esc(qq)}"><select id="q_ff" aria-label="Fahrer"><option value="">Alle Fahrer</option>${namen.map(n=>`<option value="${esc(n)}" ${n===kf?'selected':''}>${esc(n)}</option>`).join('')}</select>${kfzs.length>1?`<select id="q_fk" aria-label="Fahrzeug"><option value="">Alle Fahrzeuge</option>${kfzs.map(n=>`<option value="${esc(n)}" ${n===kz?'selected':''}>${esc(n)}</option>`).join('')}</select>`:''}</div>
   ${Object.keys(proF).length?`<p class="note" style="margin-top:0">Geschäftlich gefahren (${esc(Z.l)}): ${Object.entries(proF).map(([k,v])=>`${esc(k)} <b>${fmt(v,1)} km</b>`).join(' · ')}</p>`:''}
-  ${l.length?`<div class="scroll"><table class="stack"><thead><tr><th>Datum</th><th>Fahrer / Fahrzeug</th><th>Strecke / Zweck</th><th class="n">km-Stand</th><th class="n">km</th><th></th></tr></thead><tbody>${l.map(x=>`<tr data-open="fahrten" data-id="${esc(x.id)}"><td>${dDE(x.datum)}</td><td><b>${esc(x.fahrer||'—')}</b>${x.kfz?`<br><span class="note">${esc(x.kfz)}</span>`:''}</td><td>${esc([x.von,x.ziel].filter(Boolean).join(' → '))}${[x.zweck,nameK(x.kundeId),nameB(x.baustelleId)].filter(Boolean).length?`<br><span class="note">${esc([x.zweck,nameK(x.kundeId),nameB(x.baustelleId)].filter(Boolean).join(' · '))}</span>`:''}</td><td class="n">${num(x.kmStart)>0&&num(x.kmEnde)>0?fmt(x.kmStart,1)+' → '+fmt(x.kmEnde,1):''}</td><td class="n"><b>${fmt(x.km,1)}</b></td><td>${(x.art||'gesch')==='gesch'?'':`<span class="tag">${esc(fartKurz(x.art))}</span>`}</td></tr>`).join('')}</tbody></table></div>`:`<div class="empty">Keine Fahrten in diesem Zeitraum. Mit „+ Fahrt“ trägst du ein, wohin ihr gefahren seid und wie viele Kilometer.</div>`}
+  ${l.length?`<div class="scroll"><table class="stack"><thead><tr><th>Datum</th><th>Fahrer / Fahrzeug</th><th>Strecke / Zweck</th><th class="n">km-Stand</th><th class="n">km</th><th></th></tr></thead><tbody>${l.map(x=>`<tr data-open="fahrten" data-id="${esc(x.id)}"><td>${dDE(x.datum)}</td><td><b>${esc(x.fahrer||'—')}</b>${x.kfz?`<br><span class="note">${esc(x.kfz)}</span>`:''}</td><td>${esc(fStrecke(x))}${x.rueck?' <span class="tag">hin & zurück</span>':''}${[x.zweck,nameK(x.kundeId),nameB(x.baustelleId)].filter(Boolean).length?`<br><span class="note">${esc([x.zweck,nameK(x.kundeId),nameB(x.baustelleId)].filter(Boolean).join(' · '))}</span>`:''}</td><td class="n">${num(x.kmStart)>0&&num(x.kmEnde)>0?fmt(x.kmStart,1)+' → '+fmt(x.kmEnde,1):''}</td><td class="n"><b>${fmt(x.km,1)}</b></td><td>${(x.art||'gesch')==='gesch'?'':`<span class="tag">${esc(fartKurz(x.art))}</span>`}</td></tr>`).join('')}</tbody></table></div>`:`<div class="empty">Keine Fahrten in diesem Zeitraum. Mit „+ Fahrt“ trägst du ein, wohin ihr gefahren seid und wie viele Kilometer.</div>`}
   <p class="note">Für ein vom Finanzamt anerkanntes Fahrtenbuch gehören zu jeder Fahrt: Datum, Kilometerstand bei Beginn und Ende, Ziel, Zweck und besuchter Kunde bzw. Geschäftspartner sowie der Fahrer – und die Einträge sollten zeitnah erfolgen. Die App speichert, wann ein Eintrag erfasst und zuletzt geändert wurde, führt aber kein vollständiges Änderungsprotokoll. Ohne Gewähr – keine Steuerberatung. Die Abgabe selbst läuft über deinen Steuerberater oder ELSTER: Lade dazu das Fahrtenbuch als PDF herunter oder nimm es mit der Belegmappe (PDF) mit.</p>`;
 }
 function edFahrt(x){
   const isNew=!x;const namen=()=>{const l=KAEUFER().slice(2).map(y=>y[0]);return l.length?l:['']};
-  x=x?structuredClone(x):{id:uid(),datum:today(),fahrer:fFahrerLast()||namen()[0]||'',kfz:fKfzLast(),art:'gesch',von:fFirmenort(),ziel:'',zweck:'',kundeId:'',baustelleId:'',kmStart:'',kmEnde:'',km:'',erfasstAm:new Date().toISOString()};
+  x=x?structuredClone(x):{id:uid(),datum:today(),fahrer:fFahrerLast()||namen()[0]||'',kfz:fKfzLast(),art:'gesch',von:fFirmenort(),ziel:'',zweck:'',kundeId:'',baustelleId:'',kmStart:'',kmEnde:'',km:'',rueck:false,kmEinfach:'',erfasstAm:new Date().toISOString()};
   if(isNew&&x.kfz){const l=fLetzterKm(x.kfz);if(l)x.kmStart=l}
   const setF=(k,v)=>{const el=$(`[data-k="${k}"]`,edBody);if(el)el.value=v===''||v==null||v===0?'':fmt(v,3)};
   openEd({col:'fahrten',cur:x,isNew,title:isNew?'Neue Fahrt':'Fahrt',draw(){redraw()},
@@ -927,20 +929,30 @@ function edFahrt(x){
       ${inp('von','Start (Ort / Adresse)',x.von)}${inp('ziel','Ziel (Ort / Adresse)',x.ziel,'placeholder="z. B. Weiden, Baustelle Müller"')}
       ${inp('zweck','Zweck / Anlass',x.zweck,'placeholder="z. B. Zählerwechsel, Materialeinkauf"')}
       ${kmI('kmStart','km-Stand bei Beginn',x.kmStart)}${kmI('kmEnde','km-Stand am Ende',x.kmEnde)}
-      ${kmI('km','Gefahrene Kilometer (gesamt)',x.km)}</div>
-      <p class="note">Hin- und Rückfahrt trägst du zusammen ein (z. B. „Pleystein – Weiden – Pleystein“) und gibst die Kilometer insgesamt an. Sind Anfangs- und Endstand ausgefüllt, rechnet die App die Kilometer selbst aus.</p></div>
+      ${x.rueck?kmI('kmEinfach','Kilometer einfache Strecke',x.kmEinfach):''}${kmI('km','Gefahrene Kilometer (gesamt)',x.km)}</div>
+      <label class="chk" style="margin-top:8px"><input type="checkbox" data-k="rueck" ${x.rueck?'checked':''}> Hin- und Rückfahrt (Kilometer werden verdoppelt)</label>
+      <p class="note" id="fRoute" style="margin:6px 0 0">Strecke: ${esc(fStrecke(x)||'—')}</p>
+      <p class="note">Bei Hin- und Rückfahrt setzt du den Haken und gibst nur die Kilometer für eine Richtung ein – die App verdoppelt sie und trägt die Rückfahrt zum Start automatisch mit ein. Sind Anfangs- und Endstand ausgefüllt, rechnet die App die Kilometer selbst aus.</p></div>
       ${isNew?'':'<div class="bar"><span style="flex:1"></span><button class="ghost" data-act="delete" style="color:var(--acc)">Fahrt löschen</button></div>'}`},
     change(t,k,o){
-      if(k==='kmStart'||k==='kmEnde'||k==='km')o[k]=kmNum(o[k]);
+      if(k==='kmStart'||k==='kmEnde'||k==='km'||k==='kmEinfach')o[k]=kmNum(o[k]);
+      const route=()=>{const el=$('#fRoute',edBody);if(el)el.textContent='Strecke: '+(fStrecke(o)||'—')};
+      if(k==='rueck'){
+        const odo=num(o.kmStart)>0&&num(o.kmEnde)>0;
+        if(o.rueck){if(num(o.km)>0){if(odo)o.kmEinfach=r2(num(o.km)/2);else{o.kmEinfach=num(o.km);o.km=r2(o.kmEinfach*2);if(num(o.kmStart)>0)o.kmEnde=r2(num(o.kmStart)+o.km)}}}
+        else{if(!odo&&num(o.kmEinfach)>0){o.km=num(o.kmEinfach);if(num(o.kmStart)>0)o.kmEnde=r2(num(o.kmStart)+o.km)}o.kmEinfach=''}
+        redraw();return}
+      if(k==='von'||k==='ziel'){route();return}
+      if(k==='kmEinfach'){if(num(o.kmEinfach)>0){o.km=r2(num(o.kmEinfach)*2);setF('km',o.km);if(num(o.kmStart)>0){o.kmEnde=r2(num(o.kmStart)+o.km);setF('kmEnde',o.kmEnde)}}return}
       if(k==='baustelleId'){const b=S.baustellen[o.baustelleId];if(b){if(!o.kundeId&&b.kundeId)o.kundeId=b.kundeId;if(!o.ziel&&b.adresse)o.ziel=b.adresse;if(!o.zweck)o.zweck=b.name;redraw()}return}
       if(k==='kundeId'){const c=S.kunden[o.kundeId];if(c){if(!o.ziel)o.ziel=[c.strasse,c.plzOrt].filter(Boolean).join(', ');redraw()}return}
       if(k==='kfz'){if(E.isNew&&!(num(o.kmStart)>0)){const l=fLetzterKm(String(o.kfz||'').trim());if(l){o.kmStart=l;setF('kmStart',l)}}return}
-      if(k==='kmStart'||k==='kmEnde'){if(num(o.kmStart)>0&&num(o.kmEnde)>=num(o.kmStart)&&num(o.kmEnde)>0){o.km=r2(num(o.kmEnde)-num(o.kmStart));setF('km',o.km)}return}
-      if(k==='km'){if(num(o.kmStart)>0&&num(o.km)>0){o.kmEnde=r2(num(o.kmStart)+num(o.km));setF('kmEnde',o.kmEnde)}}
+      if(k==='kmStart'||k==='kmEnde'){if(num(o.kmStart)>0&&num(o.kmEnde)>=num(o.kmStart)&&num(o.kmEnde)>0){o.km=r2(num(o.kmEnde)-num(o.kmStart));setF('km',o.km);if(o.rueck){o.kmEinfach=r2(o.km/2);setF('kmEinfach',o.kmEinfach)}}return}
+      if(k==='km'){if(o.rueck){o.kmEinfach=r2(num(o.km)/2);setF('kmEinfach',o.kmEinfach)}if(num(o.kmStart)>0&&num(o.km)>0){o.kmEnde=r2(num(o.kmStart)+num(o.km));setF('kmEnde',o.kmEnde)}}
     },
     acts:{async delete(){if(await ask('Fahrt löschen?','',[['Abbrechen',''],['Löschen','ok','a']])!=='ok')return;await del('fahrten',E.cur.id);closeEd(true)}},
     async onSave(x){
-      x.kmStart=kmNum(x.kmStart);x.kmEnde=kmNum(x.kmEnde);x.km=kmNum(x.km);
+      x.kmStart=kmNum(x.kmStart);x.kmEnde=kmNum(x.kmEnde);x.km=kmNum(x.km);x.rueck=!!x.rueck;x.kmEinfach=x.rueck?(kmNum(x.kmEinfach)||r2(kmNum(x.km)/2)):'';
       const s=num(x.kmStart),e=num(x.kmEnde);
       if(s>0&&e>0&&e<s){toast('Der km-Stand am Ende ist kleiner als bei Beginn');throw new Error('x')}
       if(!(num(x.km)>0)&&s>0&&e>s)x.km=r2(e-s);
@@ -956,7 +968,7 @@ function fahrtenSeite(doc,l,Z,o){
   doc.setFont(FN,'normal');doc.setFontSize(9.5);doc.text([f.name,f.steuernr&&'St.-Nr. '+f.steuernr].filter(Boolean).join(' · '),L,y+6);
   const n1=x=>num(x)>0?fmt(x,1):'';
   const fy=tbl(doc,{startY:y+10,head:[['Nr.','Datum','Fahrer','Fahrzeug','Art','Start','Ziel','Zweck / Kunde / Baustelle','km Beginn','km Ende','km']],
-    body:l.map((x,i)=>[String(i+1),dDE(x.datum),x.fahrer||'',x.kfz||'',fartKurz(x.art),x.von||'',x.ziel||'',[x.zweck,nameK(x.kundeId),nameB(x.baustelleId)].filter(Boolean).join(' · '),n1(x.kmStart),n1(x.kmEnde),fmt(x.km,1)]),
+    body:l.map((x,i)=>[String(i+1),dDE(x.datum),x.fahrer||'',x.kfz||'',fartKurz(x.art),x.von||'',fZiel(x),[x.zweck,nameK(x.kundeId),nameB(x.baustelleId)].filter(Boolean).join(' · '),n1(x.kmStart),n1(x.kmEnde),fmt(x.km,1)]),
     styles:{font:FN,fontSize:o.fs||8,cellPadding:1.3},headStyles:{fillColor:[40,40,40]},columnStyles:{8:{halign:'right'},9:{halign:'right'},10:{halign:'right',fontStyle:'bold'}},margin:{left:L,right:R}});
   const s=kmSum(l),H=doc.internal.pageSize.getHeight();let yy=fy+7;
   const zeile=t=>{if(yy>H-30){doc.addPage();yy=20}doc.text(t,L,yy);yy+=5.5};
@@ -979,8 +991,8 @@ async function fahrtenPdf(){
 function fahrtenCsv(){
   const Z=zr(),l=fahrtenListe(Z);if(!l.length){toast('Keine Fahrten in diesem Zeitraum');return}
   const c=v=>{const s=String(v??'');return /[;"\n]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s};
-  const rows=[['Nr.','Datum','Fahrer','Fahrzeug','Art','Start','Ziel','Zweck','Kunde','Baustelle','km-Stand Beginn','km-Stand Ende','km','Erfasst am','Zuletzt geändert']];
-  l.forEach((x,i)=>rows.push([i+1,dDE(x.datum),x.fahrer||'',x.kfz||'',fartKurz(x.art),x.von||'',x.ziel||'',x.zweck||'',nameK(x.kundeId),nameB(x.baustelleId),num(x.kmStart)>0?fmt(x.kmStart,1):'',num(x.kmEnde)>0?fmt(x.kmEnde,1):'',fmt(x.km,1),(x.erfasstAm||'').slice(0,16).replace('T',' '),(x.geaendert||'').slice(0,16).replace('T',' ')]));
+  const rows=[['Nr.','Datum','Fahrer','Fahrzeug','Art','Start','Ziel','Hin- und Rückfahrt','Zweck','Kunde','Baustelle','km-Stand Beginn','km-Stand Ende','km','Erfasst am','Zuletzt geändert']];
+  l.forEach((x,i)=>rows.push([i+1,dDE(x.datum),x.fahrer||'',x.kfz||'',fartKurz(x.art),x.von||'',x.ziel||'',x.rueck?'ja':'nein',x.zweck||'',nameK(x.kundeId),nameB(x.baustelleId),num(x.kmStart)>0?fmt(x.kmStart,1):'',num(x.kmEnde)>0?fmt(x.kmEnde,1):'',fmt(x.km,1),(x.erfasstAm||'').slice(0,16).replace('T',' '),(x.geaendert||'').slice(0,16).replace('T',' ')]));
   saveFile('Fahrtenbuch_'+Z.l.replace(/\W+/g,'_')+'.csv',new Blob(['﻿'+rows.map(r=>r.map(c).join(';')).join('\r\n')],{type:'text/csv'}));
 }
 
